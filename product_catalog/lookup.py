@@ -34,7 +34,7 @@ def reserve_off_lookup(user):
     raise DatabaseError("OFF quota reservation contention")
 
 
-def save_imported_product(fields, user):
+def save_imported_product(fields, user, *, with_status=False):
     """Validate, then let the unique barcode/get_or_create resolve insert races.
 
     Existing rows, including manual/inactive entries, are never updated.
@@ -49,4 +49,5 @@ def save_imported_product(fields, user):
     product.full_clean(validate_unique=False)
     defaults = {key: getattr(product, key) for key in fields if key != "code"}
     defaults.update(added_by=user, last_synced_at=product.last_synced_at)
-    return Product.objects.get_or_create(code=product.code, defaults=defaults)[0]
+    result = Product.objects.get_or_create(code=product.code, defaults=defaults)
+    return result if with_status else result[0]

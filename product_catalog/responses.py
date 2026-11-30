@@ -9,7 +9,7 @@ from django.shortcuts import render
 
 
 def wants_json(request):
-    return request.GET.get("format") == "json" or "application/json" in request.headers.get("Accept", "")
+    return request.path.startswith("/api/v1/products/") or request.GET.get("format") == "json" or "application/json" in request.headers.get("Accept", "")
 
 
 def catalog_login_required(view):
@@ -45,6 +45,10 @@ def serialize_product(product, user):
     fields["off_url"] = ("https://world.openfoodfacts.org/product/" + quote(product.code, safe="")
                          if product.source == "off" and product.code else None)
     fields["environmental_is_estimated"] = bool(product.environmental_grade_estimated)
+    fields["can_edit"] = (user.is_authenticated and product.source == "manual" and
+                          (user.is_staff or product.added_by_id == user.pk))
+    fields["can_delete"] = (user.is_authenticated and product.source == "manual" and
+                            product.added_by_id == user.pk)
     if user.is_authenticated and product.source == "manual":
         fields["added_by"] = product.added_by_id
     return fields
