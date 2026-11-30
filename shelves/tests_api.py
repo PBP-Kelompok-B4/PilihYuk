@@ -31,5 +31,61 @@ class ShelfListApiTests(APITestCase):
         self.assertEqual((r.json()["count"], r.json()["num_pages"], r.json()["page"]), (PAGE_SIZE, 1, 1))
         self.assertEqual(self.client.get(reverse("shelves_api:list"), {"q": "alfa"}).json()["count"], 1)
 
-    def test_post_is_not_allowed(self):
-        self.assertEqual(self.client.post(reverse("shelves_api:list")).status_code, 405)
+    def test_anonymous_cannot_write(self):
+        self.assertEqual(self.client.post(reverse("shelves_api:list"), {"name": "X"}).status_code, 403)
+        self.assertEqual(self.client.delete(reverse("shelves_api:detail", args=[self.public.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse("shelves_api:mine")).status_code, 403)
+
+
+class ShelfWriteApiTests(APITestCase):
+    def setUp(self):
+        self.owner = make_user()
+        self.other = make_user(email="budi@email.com", name="Budi")
+        self.shelf = Shelf.objects.create(name="Mie instan", owner=self.owner)
+        self.secret = Shelf.objects.create(name="Rahasia", owner=self.owner, is_private=True)
+        self.a = Product.objects.create(product_name="A", source="manual", proteins_100g=5)
+        self.b = Product.objects.create(product_name="B", source="manual", proteins_100g=9)
+        self.client.force_login(self.owner)
+
+    def test_create_edit_delete(self):
+        r = self.client.post(reverse("shelves_api:list"), {"name": "Kopi", "is_private": True}, format="json")
+        self.assertEqual(r.status_code, 201)
+        pk = r.json()["id"]
+        self.assertTrue(Shelf.objects.get(pk=pk, owner=self.owner).is_private)
+        url = reverse("shelves_api:detail", args=[pk])
+        r = self.client.put(url, {"name": "Kopi pagi", "store_context": "Kantin"}, format="json")
+        self.assertEqual((r.status_code, r.json()["name"]), (200, "Kopi pagi"))
+        self.assertEqual(self.client.put(url, {"name": ""}, format="json").json()["errors"].keys(), {"name"})
+        self.assertEqual(self.client.delete(url).status_code, 204)
+        self.assertFalse(Shelf.objects.filter(pk=pk).exists())
+
+    def test_other_user_cannot_edit_or_see_private(self):
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.put(reverse("shelves_api:detail", args=[self.shelf.pk]),
+                                         {"name": "Diubah"}, format="json").status_code, 404)
+        self.assertEqual(self.client.get(reverse("shelves_api:detail", args=[self.secret.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("shelves_api:item_add", args=[self.shelf.pk]),
+                                          {"product": self.a.pk}).status_code, 404)
+
+    def test_items_and_comparison(self):
+        add = reverse("shelves_api:item_add", args=[self.shelf.pk])
+        self.assertEqual(self.client.post(add, {"product": self.a.pk}, format="json").status_code, 201)
+        self.assertEqual(self.client.post(add, {"product": self.b.pk}, format="json").json()["item_count"], 2)
+        self.assertEqual(self.client.post(add, {"product": self.a.pk}, format="json").status_code, 400)
+        r = self.client.get(reverse("shelves_api:detail", args=[self.shelf.pk]), {"compare": [self.a.pk, self.b.pk]})
+        self.assertEqual((r.json()["compared"], r.json()["is_owner"]), ([self.a.pk, self.b.pk], True))
+        protein = next(row for row in r.json()["rows"] if row["label"] == "Protein")
+        self.assertEqual([cell["best"] for cell in protein["cells"]], [False, True])
+        cands = self.client.get(reverse("shelves_api:candidates", args=[self.shelf.pk]), {"q": "a"}).json()
+        self.assertTrue(cands["results"][0]["in_shelf"])
+        r = self.client.delete(reverse("shelves_api:item_remove", args=[self.shelf.pk, self.a.pk]))
+        self.assertEqual(r.json()["item_count"], 1)
+
+    def test_save_and_mine(self):
+        self.client.force_login(self.other)
+        url = reverse("shelves_api:save", args=[self.shelf.pk])
+        self.assertEqual(self.client.put(url).json(), {"saved": True, "save_count": 1})
+        mine = self.client.get(reverse("shelves_api:mine")).json()
+        self.assertEqual((mine["own"]["count"], mine["saved"]["results"][0]["id"]), (0, self.shelf.pk))
+        self.assertEqual(self.client.delete(url).json()["saved"], False)
+        self.assertEqual(self.client.put(reverse("shelves_api:save", args=[self.secret.pk])).status_code, 404)

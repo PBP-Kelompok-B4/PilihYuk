@@ -94,19 +94,32 @@ def shelf_mine(request):
     return render(request, "shelves/mine.html", {"own": own, "saved": saved})
 
 
-def shelf_detail(request, pk):
+def visible_shelf(request, pk):
     shelf = get_object_or_404(shelves_with_counts(), pk=pk)
     if shelf.is_private and shelf.owner_id != request.user.pk:
         raise Http404  # 404, bukan 403, supaya orang lain tidak tahu shelf ini ada
+    return shelf
+
+
+def comparison_data(request, shelf, chosen):
     products = [i.product for i in shelf.items.select_related("product").filter(product__is_active=True)]
-    chosen = request.GET.getlist("banding")
     compared = [p for p in products if str(p.pk) in chosen][:MAX_COMPARED] or products[:MAX_COMPARED]
     preferences = list(request.user.nutrition_preferences.all()) if request.user.is_authenticated else []
     rows = comparison_rows(compared, preferences)
     is_saved = request.user.is_authenticated and shelf.saves.filter(user=request.user).exists()
+    return products, compared, rows, is_saved
+
+
+def detail_json(shelf, products, compared, rows, is_saved):
+    return {**serialize_shelf(shelf), "products": [product_card(p) for p in products],
+            "compared": [p.pk for p in compared], "rows": rows, "saved": is_saved}
+
+
+def shelf_detail(request, pk):
+    shelf = visible_shelf(request, pk)
+    products, compared, rows, is_saved = comparison_data(request, shelf, request.GET.getlist("banding"))
     if wants_json(request):
-        return JsonResponse({**serialize_shelf(shelf), "products": [product_card(p) for p in products],
-                             "compared": [p.pk for p in compared], "rows": rows, "saved": is_saved})
+        return JsonResponse(detail_json(shelf, products, compared, rows, is_saved))
     context = {"shelf": shelf, "products": products, "compared": compared, "rows": rows,
                "max_compared": MAX_COMPARED, "preferred_rows": [r for r in rows if r.get("preferred")]}
     if request.GET.get("partial"):
