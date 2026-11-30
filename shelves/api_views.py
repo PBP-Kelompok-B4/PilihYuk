@@ -30,6 +30,18 @@ def form_errors(form):
                     status=status.HTTP_400_BAD_REQUEST)
 
 
+def form_data(request, shelf=None):
+    if not isinstance(request.data, dict):
+        return None
+    # Omitted fields keep their stored value, so a PUT without is_private never makes a private shelf public.
+    current = {field: getattr(shelf, field) for field in ShelfForm._meta.fields} if shelf else {}
+    return {**current, **request.data.dict()} if hasattr(request.data, "dict") else {**current, **request.data}
+
+
+def bad_body():
+    return Response({"errors": {"body": ["Data harus berupa objek JSON."]}}, status=status.HTTP_400_BAD_REQUEST)
+
+
 def counted(pk):
     return ShelfSerializer(shelves_with_counts().get(pk=pk)).data
 
@@ -39,7 +51,10 @@ def counted(pk):
 @permission_classes([IsAuthenticatedOrReadOnly])
 def shelf_list(request):
     if request.method == "POST":
-        form = ShelfForm(request.data)
+        data = form_data(request)
+        if data is None:
+            return bad_body()
+        form = ShelfForm(data)
         if not form.is_valid():
             return form_errors(form)
         shelf = form.save(commit=False)
@@ -78,7 +93,10 @@ def shelf_detail(request, pk):
     if request.method == "DELETE":
         shelf.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
-    form = ShelfForm(request.data, instance=shelf)
+    data = form_data(request, shelf)
+    if data is None:
+        return bad_body()
+    form = ShelfForm(data, instance=shelf)
     if not form.is_valid():
         return form_errors(form)
     form.save()
@@ -106,7 +124,10 @@ def shelf_candidates(request, pk):
 @transaction.atomic
 def shelf_item_add(request, pk):
     shelf = get_object_or_404(Shelf.objects.select_for_update(), pk=pk, owner=request.user)
-    form = ShelfItemForm(request.data, shelf=shelf)
+    data = form_data(request)
+    if data is None:
+        return bad_body()
+    form = ShelfItemForm(data, shelf=shelf)
     if not form.is_valid():
         return form_errors(form)
     try:

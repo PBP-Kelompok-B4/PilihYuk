@@ -59,6 +59,16 @@ class ShelfWriteApiTests(APITestCase):
         self.assertEqual(self.client.delete(url).status_code, 204)
         self.assertFalse(Shelf.objects.filter(pk=pk).exists())
 
+    def test_put_keeps_omitted_fields_and_rejects_non_object(self):
+        self.secret.notes = "Murah"
+        self.secret.save()
+        url = reverse("shelves_api:detail", args=[self.secret.pk])
+        self.assertEqual(self.client.put(url, {"name": "Baru"}, format="json").status_code, 200)
+        self.secret.refresh_from_db()
+        self.assertEqual((self.secret.name, self.secret.is_private, self.secret.notes), ("Baru", True, "Murah"))
+        self.assertEqual(self.client.put(url, ["x"], format="json").status_code, 400)
+        self.assertEqual(self.client.post(reverse("shelves_api:list"), "x", format="json").status_code, 400)
+
     def test_other_user_cannot_edit_or_see_private(self):
         self.client.force_login(self.other)
         self.assertEqual(self.client.put(reverse("shelves_api:detail", args=[self.shelf.pk]),
