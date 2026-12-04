@@ -22,6 +22,14 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1", "10.0.2.2", "ahmad-rizki53-pilihyuk.p
 PRODUCTION = os.getenv('PRODUCTION', 'False').lower() == 'true'
 CSRF_TRUSTED_ORIGINS = ["https://ahmad-rizki53-pilihyuk.pws.cs.ui.ac.id"]
 
+# Explicit origins only. Production does not trust development origins by default.
+frontend_origins = [origin.strip() for origin in os.getenv('FRONTEND_ORIGINS', '').split(',') if origin.strip()]
+development_origins = ['http://localhost:8080', 'http://127.0.0.1:8080'] if not PRODUCTION else []
+CORS_ALLOWED_ORIGINS = list(dict.fromkeys(development_origins + frontend_origins))
+CSRF_TRUSTED_ORIGINS += [origin for origin in CORS_ALLOWED_ORIGINS if origin not in CSRF_TRUSTED_ORIGINS]
+CORS_ALLOW_CREDENTIALS = True
+CORS_URLS_REGEX = r'^/api/v1/.*$'
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -46,6 +54,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'axes',
     'rest_framework',
+    'corsheaders',
     'accounts',
     'product_catalog',
     'shelves',
@@ -55,6 +64,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -189,6 +199,10 @@ if PRODUCTION:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # Cross-site cookies are opt-in and always require HTTPS.
+    if os.getenv('CROSS_SITE_COOKIES', 'False').lower() == 'true':
+        SESSION_COOKIE_SAMESITE = 'None'
+        CSRF_COOKIE_SAMESITE = 'None'
     SECURE_HSTS_SECONDS = 3600  # ponytail: naikkan (dan SECURE_SSL_REDIRECT) setelah PWS terbukti HTTPS penuh
 
 # Default primary key field type
