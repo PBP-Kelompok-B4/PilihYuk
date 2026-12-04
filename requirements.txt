@@ -7,4 +7,5 @@ urllib3
 python-dotenv
 django-axes~=8.3
 djangorestframework~=3.18
+django-cors-headers>=4.7,<5
 tzdata
