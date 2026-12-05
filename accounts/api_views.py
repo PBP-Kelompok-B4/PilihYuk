@@ -16,6 +16,18 @@ def user_data(user):
     return {"display_name": user.first_name or "Pengguna", "is_staff": user.is_staff}
 
 
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def me(request):
+    if not request.user.is_authenticated:
+        data = {"authenticated": False}
+    else:
+        data = {"authenticated": True, **user_data(request.user)}
+    response = Response(data)
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])

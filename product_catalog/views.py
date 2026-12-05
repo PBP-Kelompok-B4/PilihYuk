@@ -29,7 +29,7 @@ def lookup_exclusions():
         raise DatabaseError("Reviewed OFF exclusions unavailable") from exc
 
 
-def lookup_result(request, product):
+def lookup_result(request, product, *, created=None):
     if not product.is_active:
         if wants_json(request):
             return json_error("product_inactive", "Produk tidak aktif; data tidak diubah.", 409)
@@ -46,7 +46,10 @@ def lookup_result(request, product):
             "form": BarcodeLookupForm(request.POST), "error": message,
         }, status=422)
     if wants_json(request):
-        return JsonResponse(serialize_product(product, request.user))
+        data = serialize_product(product, request.user)
+        if created is not None:
+            data["created"] = created
+        return JsonResponse(data)
     return redirect("product_catalog:product_detail", pk=product.pk)
 
 
@@ -64,7 +67,7 @@ def product_lookup(request):
             try:
                 existing = Product.objects.filter(code=code).first()
                 if existing:
-                    return lookup_result(request, existing)
+                    return lookup_result(request, existing, created=False)
                 if code in lookup_exclusions():
                     message = "Barcode ini dikecualikan dari katalog Open Food Facts."
                     if wants_json(request):
@@ -88,7 +91,8 @@ def product_lookup(request):
                         else:
                             if fields["code"] != code or not has_valid_gtin(fields["code"]):
                                 raise ValueError("OFF returned an inconsistent barcode")
-                            return lookup_result(request, save_imported_product(fields, request.user))
+                            product, created = save_imported_product(fields, request.user, with_status=True)
+                            return lookup_result(request, product, created=created)
             except requests.HTTPError as exc:
                 remote_status = exc.response.status_code if exc.response is not None else None
                 status = 503 if remote_status == 429 or (remote_status and remote_status >= 500) else 502
@@ -138,7 +142,6 @@ def product_add_manual(request):
         return JsonResponse({"fields": form.errors.get_json_data()})
     return render(request, "product_catalog/product_manual.html", {"form": form})
 
-
 def product_list(request):
     active = Product.objects.filter(is_active=True)
     products = active
@@ -169,6 +172,14 @@ def product_list(request):
         "products": page.object_list, "page_obj": page, "query": query.urlencode(), "filters": filters,
         "options": options, "nutrition_grades": Product.NUTRITION_GRADES,
     })
+
+
+def product_filter_options(request):
+    active = Product.objects.filter(is_active=True)
+    return JsonResponse({
+        field: list(active.exclude(**{field: ""}).order_by(field).values_list(field, flat=True).distinct())
+        for field in ("category", "brand", "origin")
+    } | {"nutrition_grade": [value for value, _ in Product.NUTRITION_GRADES]})
 
 
 def product_detail(request, pk):

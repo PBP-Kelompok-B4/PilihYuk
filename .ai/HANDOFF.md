@@ -1,6 +1,6 @@
 # Handoff: PilihYuk (PBP midterm project)
 
-Date: 2026-11-20. Project state, notes that live nowhere else, and open items. `README.md` in this folder indexes the other docs.
+Date: 2026-11-30. Project state, notes that live nowhere else, and open items. `README.md` in this folder indexes the other docs.
 
 ## Goal
 
@@ -10,8 +10,10 @@ A Django app that compares nutrition and environmental impact of food and drink 
 
 A Flutter app in `PBP-Kelompok-B4/PilihYuk-Mobile` reads and writes this site's data through DRF. Checkpoint 1 is 20 November and the final deadline 9 December 2026. Branches, API conventions and the work split are in `timeline.md`.
 
-- `dev` and `shelves` (20 November): DRF installed, `10.0.2.2` in `ALLOWED_HOSTS` for the Android emulator, `/api-auth/` for the Browsable API, and an `api_urls.py` per app under `/api/v1/<resource>/`. Routes so far: `auth/` (login, register and logout on the existing `LoginForm` and `RegisterForm`, so axes and the password rules apply), `preferences/` (PR #19) and `shelves/` (public list with `q` and `page`). 543 tests pass.
-- PWS still runs the PTS build (`29009d1`). The deploy of `main` at `cbfb25e` was cancelled on 17 and 18 November, so every `/api/v1/` path returns 404 there. Merging `dev` into `main` starts a new deploy. If it is cancelled again, read its log in the Actions tab.
+- `dev` and `shelves` (20 November): DRF installed, `10.0.2.2` in `ALLOWED_HOSTS` for the Android emulator, `/api-auth/` for the Browsable API, and an `api_urls.py` per app under `/api/v1/<resource>/`. Routes so far: `auth/` (login, register and logout on the existing `LoginForm` and `RegisterForm`, so axes and the password rules apply), `preferences/` (PR #19), `corrections/` (PR #20, #21) and `shelves/`. 639 tests pass.
+- `shelves/` (30 November): GET list and POST create, `mine/`, `<id>/` (GET with repeated `?compare=`, PUT, DELETE 204), `<id>/candidates/?q=`, `<id>/products/` POST `{product}`, `<id>/products/<pid>/` DELETE, `<id>/save/` PUT and DELETE. Detail adds `notes` and `is_owner`. PUT keeps fields the body leaves out, so a missing `is_private` never makes a private shelf public, and a body that is not a JSON object gets 400. The HTML views and the API share `visible_shelf`, `comparison_data` and `detail_json` in `shelves/views.py`.
+- `dev` was merged into `main` on 30 November and PWS serves `/api/v1/` (`/api/v1/shelves/` answers 200). Each later merge of `dev` into `main` redeploys. If a deploy is cancelled, read its log in the Actions tab.
+- Mobile: APK `v1.0.0-beta` (pre-release from `dev`) is on GitHub Releases, built by Bitrise from the repo's `bitrise.yml`. Details in the mobile repo's `.private/HANDOFF.md`.
 - Auth endpoints use `authentication_classes([])`, so DRF skips CSRF without `@csrf_exempt` (Tutorial 07 forbids it). They return `display_name` and `is_staff`, never the email.
 - Writes (decided 20 November): standard REST verbs with `SessionAuthentication`, never `@csrf_exempt`. Login sets a `csrftoken` cookie, and the app's `sendJson` in `lib/api.dart` sends it back as `X-CSRFToken` with a `Referer` (Django checks it on HTTPS), because `pbp_django_auth` 0.4.0 sends no CSRF header and has no PUT or DELETE. `accounts/tests_api.py` pins this flow.
 - No CORS package yet: the Android app does not need it. Add `django-cors-headers` only if someone runs the app in Chrome.
