@@ -14,7 +14,7 @@ from product_catalog.models import Product
 from .forms import ShelfForm, ShelfItemForm
 from .models import SavedShelf, Shelf, ShelfItem
 from .serializers import ShelfSerializer
-from .views import comparison_data, detail_json, paginate, product_card, shelves_with_counts, visible_shelf
+from .views import comparison_data, detail_json, paginate, product_card, public_shelves, shelves_with_counts, visible_shelf
 
 logger = logging.getLogger(__name__)
 
@@ -61,12 +61,7 @@ def shelf_list(request):
         shelf.owner = request.user
         shelf.save()
         return Response(counted(shelf.pk), status=status.HTTP_201_CREATED)
-    query = request.GET.get("q", "").strip()
-    shelves = shelves_with_counts().filter(is_private=False)
-    if query:
-        shelves = shelves.filter(Q(name__icontains=query) | Q(store_context__icontains=query)
-                                 | Q(description__icontains=query))
-    return Response(page_data(paginate(request, shelves)))
+    return Response(page_data(paginate(request, public_shelves(request)[1])))
 
 
 @api_view(["GET"])
@@ -150,6 +145,24 @@ def shelf_item_remove(request, pk, product_id):
     get_object_or_404(ShelfItem, shelf=shelf, product_id=product_id).delete()
     shelf.save(update_fields=["updated_at"])
     return Response({"item_count": shelf.items.count()})
+
+
+@api_view(["PUT"])
+@authentication_classes([SessionAuthentication])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def shelf_item_order(request, pk):
+    shelf = get_object_or_404(Shelf.objects.select_for_update(), pk=pk, owner=request.user)
+    ids = request.data.get("products") if isinstance(request.data, dict) else None
+    items = {item.product_id: item for item in shelf.items.all()}
+    if not isinstance(ids, list) or sorted(map(str, ids)) != sorted(map(str, items)):
+        return Response({"errors": {"products": ["Kirim semua id produk di shelf ini, masing-masing sekali."]}},
+                        status=status.HTTP_400_BAD_REQUEST)
+    for position, product_id in enumerate(ids):
+        items[int(product_id)].position = position
+    ShelfItem.objects.bulk_update(items.values(), ["position"])
+    shelf.save(update_fields=["updated_at"])
+    return Response({"products": [int(i) for i in ids]})
 
 
 @api_view(["PUT", "DELETE"])

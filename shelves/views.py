@@ -17,6 +17,7 @@ from .forms import CandidateSearchForm, ShelfForm, ShelfItemForm
 from .models import MAX_SHELF_ITEMS, SavedShelf, Shelf, ShelfItem
 
 PAGE_SIZE = 12
+SHELF_SORTS = {"terbaru": "-updated_at", "populer": "-save_count", "produk": "-item_count"}
 logger = logging.getLogger(__name__)
 
 
@@ -66,16 +67,22 @@ def json_errors(form):
     return JsonResponse({"errors": errors}, status=400)
 
 
+def public_shelves(request):
+    query = request.GET.get("q", "").strip()
+    sort = SHELF_SORTS.get(request.GET.get("urutan"), SHELF_SORTS["terbaru"])
+    shelves = shelves_with_counts().filter(is_private=False).order_by(sort, "-updated_at", "-pk")
+    if query:
+        shelves = shelves.filter(Q(name__icontains=query) | Q(store_context__icontains=query)
+                                 | Q(description__icontains=query))
+    return query, shelves
+
+
 def paginate(request, queryset, param="page"):
     return Paginator(queryset, PAGE_SIZE).get_page(request.GET.get(param))
 
 
 def shelf_list(request):
-    query = request.GET.get("q", "").strip()
-    shelves = shelves_with_counts().filter(is_private=False)
-    if query:
-        shelves = shelves.filter(Q(name__icontains=query) | Q(store_context__icontains=query)
-                                 | Q(description__icontains=query))
+    query, shelves = public_shelves(request)
     page = paginate(request, shelves)
     if wants_json(request):
         return JsonResponse({"results": [serialize_shelf(s) for s in page], "page": page.number,
