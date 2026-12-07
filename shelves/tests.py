@@ -540,4 +540,4 @@ class ShelfFigmaActionsTests(TestCase):
         self.assertEqual([s["name"] for s in api["own"]["results"]], ["Air mineral", "Mie instan"])
         listed = self.client.get(reverse("shelves_api:list")).json()["results"][0]
         self.assertIn("created_at", listed)
-        self.assertIs(listed["saved"], False)
+        self.assertEqual((listed["saved"], listed["own"]), (False, True))

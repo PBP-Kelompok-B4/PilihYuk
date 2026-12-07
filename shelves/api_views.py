@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 
 def page_data(page, request=None):
-    context = {"saved_ids": saved_ids(request, page)} if request else {}
+    context = {"saved_ids": saved_ids(request, page), "user_id": request.user.pk} if request else {}
     return {"results": ShelfSerializer(page, many=True, context=context).data, "page": page.number,
             "num_pages": page.paginator.num_pages, "count": page.paginator.count}
 
