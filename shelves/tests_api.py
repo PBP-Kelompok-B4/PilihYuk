@@ -144,3 +144,32 @@ class ShelfSortAndOrderApiTests(APITestCase):
             self.assertEqual(self.client.put(url, body, format="json").status_code, 400, body)
         self.client.force_login(self.other)
         self.assertEqual(self.client.put(url, {"products": [a, b, c]}, format="json").status_code, 404)
+
+
+class ShelfImagesContextDuplicateApiTests(APITestCase):
+    def setUp(self):
+        self.owner = make_user()
+        self.other = make_user(email="budi@email.com", name="Budi")
+        self.shelf = Shelf.objects.create(name="Mie instan", store_context="Alfamart dekat kos", owner=self.owner)
+        Shelf.objects.create(name="Kopi", store_context="Kantor", owner=self.owner)
+        for i, image in enumerate(["a.jpg", "", "b.jpg", "c.jpg", "d.jpg"]):
+            ShelfItem.objects.create(shelf=self.shelf, position=i, product=Product.objects.create(
+                product_name=f"P{i}", source="manual", image_url=image and f"https://img/{image}"))
+        self.secret = Shelf.objects.create(name="Rahasia", owner=self.owner, is_private=True)
+
+    def test_list_has_up_to_three_images_and_filters_by_context(self):
+        r = self.client.get(reverse("shelves_api:list"), {"konteks": "alfamart"})
+        self.assertEqual([s["name"] for s in r.json()["results"]], ["Mie instan"])
+        self.assertEqual(r.json()["results"][0]["images"], ["https://img/a.jpg", "https://img/b.jpg", "https://img/c.jpg"])
+
+    def test_duplicate_copies_a_visible_shelf_as_private(self):
+        self.client.force_login(self.other)
+        r = self.client.post(reverse("shelves_api:duplicate", args=[self.shelf.pk]))
+        self.assertEqual(r.status_code, 201)
+        copy = Shelf.objects.get(pk=r.json()["id"])
+        self.assertEqual((copy.owner, copy.name, copy.is_private, copy.store_context),
+                         (self.other, "Mie instan (salinan)", True, "Alfamart dekat kos"))
+        self.assertEqual([i.product.product_name for i in copy.items.all()], ["P0", "P1", "P2", "P3", "P4"])
+        self.assertEqual(self.client.post(reverse("shelves_api:duplicate", args=[self.secret.pk])).status_code, 404)
+        self.client.logout()
+        self.assertEqual(self.client.post(reverse("shelves_api:duplicate", args=[self.shelf.pk])).status_code, 403)

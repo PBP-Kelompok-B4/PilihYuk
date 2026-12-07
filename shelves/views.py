@@ -69,11 +69,14 @@ def json_errors(form):
 
 def public_shelves(request):
     query = request.GET.get("q", "").strip()
+    context = request.GET.get("konteks", "").strip()
     sort = SHELF_SORTS.get(request.GET.get("urutan"), SHELF_SORTS["terbaru"])
     shelves = shelves_with_counts().filter(is_private=False).order_by(sort, "-updated_at", "-pk")
     if query:
         shelves = shelves.filter(Q(name__icontains=query) | Q(store_context__icontains=query)
                                  | Q(description__icontains=query))
+    if context:
+        shelves = shelves.filter(store_context__icontains=context)
     return query, shelves
 
 

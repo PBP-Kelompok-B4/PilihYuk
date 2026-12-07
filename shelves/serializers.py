@@ -8,11 +8,15 @@ class ShelfSerializer(serializers.ModelSerializer):
     owner = serializers.SerializerMethodField()
     item_count = serializers.IntegerField(read_only=True)
     save_count = serializers.IntegerField(read_only=True)
+    images = serializers.SerializerMethodField()
 
     class Meta:
         model = Shelf
         fields = ["id", "name", "store_context", "description", "is_private", "owner",
-                  "item_count", "save_count", "updated_at"]
+                  "item_count", "save_count", "updated_at", "images"]
+
+    def get_images(self, shelf):
+        return [item.product.image_url for item in shelf.items.all() if item.product.image_url][:3]
 
     def get_owner(self, shelf):
         return owner_name(shelf.owner)

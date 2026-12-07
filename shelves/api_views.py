@@ -165,6 +165,20 @@ def shelf_item_order(request, pk):
     return Response({"products": [int(i) for i in ids]})
 
 
+@api_view(["POST"])
+@authentication_classes([SessionAuthentication])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def shelf_duplicate(request, pk):
+    source = visible_shelf(request, pk)
+    copy = Shelf.objects.create(
+        owner=request.user, name=f"{source.name} (salinan)"[:Shelf._meta.get_field("name").max_length],
+        store_context=source.store_context, description=source.description, notes=source.notes, is_private=True)
+    ShelfItem.objects.bulk_create(ShelfItem(shelf=copy, product=item.product, position=item.position)
+                                  for item in source.items.all())
+    return Response(counted(copy.pk), status=status.HTTP_201_CREATED)
+
+
 @api_view(["PUT", "DELETE"])
 @authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
