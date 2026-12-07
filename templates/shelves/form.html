@@ -70,6 +70,17 @@
         <p class="mt-4 rounded-xl bg-[#fdf3dc] px-4 py-3 text-xs text-[#8a5a00]">Shelf maksimal {{ max_items }} produk agar tetap berfungsi sebagai kumpulan pilihan, bukan kategori.</p>
     </section>
 
+    <section class="card mt-6 p-6">
+        <h2 class="font-bold">Aksi lain</h2>
+        <div class="mt-3 flex flex-wrap gap-2">
+            <form method="post" action="{% url 'shelves:duplicate' shelf.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="btn-white btn-small ring-1 ring-line">Duplikat shelf</button>
+            </form>
+            <a href="{% url 'shelves:export' shelf.pk %}" class="btn-white btn-small ring-1 ring-line">Ekspor tabel (CSV)</a>
+        </div>
+    </section>
+
     <form method="post" action="{% url 'shelves:delete' shelf.pk %}" onsubmit="return confirm('Hapus shelf ini secara permanen?')"
           class="mt-6 flex flex-col gap-3 rounded-[20px] bg-[#fdecea] p-6 sm:flex-row sm:items-center sm:justify-between">
         {% csrf_token %}

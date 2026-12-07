@@ -14,7 +14,7 @@ from product_catalog.models import Product
 from .forms import ShelfForm, ShelfItemForm
 from .models import SavedShelf, Shelf, ShelfItem
 from .serializers import ShelfSerializer
-from .views import comparison_data, detail_json, paginate, product_card, public_shelves, shelves_with_counts, visible_shelf
+from .views import comparison_data, detail_json, duplicate_shelf, paginate, product_card, public_shelves, shelves_with_counts, visible_shelf
 
 logger = logging.getLogger(__name__)
 
@@ -170,12 +170,7 @@ def shelf_item_order(request, pk):
 @permission_classes([IsAuthenticated])
 @transaction.atomic
 def shelf_duplicate(request, pk):
-    source = visible_shelf(request, pk)
-    copy = Shelf.objects.create(
-        owner=request.user, name=f"{source.name} (salinan)"[:Shelf._meta.get_field("name").max_length],
-        store_context=source.store_context, description=source.description, notes=source.notes, is_private=True)
-    ShelfItem.objects.bulk_create(ShelfItem(shelf=copy, product=item.product, position=item.position)
-                                  for item in source.items.all())
+    copy = duplicate_shelf(visible_shelf(request, pk), request.user)
     return Response(counted(copy.pk), status=status.HTTP_201_CREATED)
 
 

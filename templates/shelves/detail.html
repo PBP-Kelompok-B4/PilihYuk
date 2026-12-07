@@ -36,6 +36,13 @@
             {% else %}
             <a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}" class="btn-white btn-small"><img src="{% static 'img/bookmark-check.svg' %}" alt="">Masuk untuk menyimpan</a>
             {% endif %}
+            {% if user.is_authenticated %}
+            <form method="post" action="{% url 'shelves:duplicate' shelf.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="btn-white btn-small">Duplikat shelf</button>
+            </form>
+            {% endif %}
+            {% if compared %}<a href="{% url 'shelves:export' shelf.pk %}?{% for p in compared %}banding={{ p.pk }}&amp;{% endfor %}" class="btn-white btn-small">Ekspor tabel (CSV)</a>{% endif %}
         </div>
     </div>
 

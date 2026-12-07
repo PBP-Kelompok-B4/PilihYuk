@@ -1,3 +1,4 @@
+import csv
 import logging
 
 from django.contrib import messages
@@ -5,7 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Prefetch, Q
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -123,6 +124,38 @@ def comparison_data(request, shelf, chosen):
 def detail_json(shelf, products, compared, rows, is_saved):
     return {**serialize_shelf(shelf), "products": [product_card(p) for p in products],
             "compared": [p.pk for p in compared], "rows": rows, "saved": is_saved}
+
+
+def duplicate_shelf(source, user):
+    copy = Shelf.objects.create(
+        owner=user, name=f"{source.name} (salinan)"[:Shelf._meta.get_field("name").max_length],
+        store_context=source.store_context, description=source.description, notes=source.notes, is_private=True)
+    ShelfItem.objects.bulk_create(ShelfItem(shelf=copy, product=item.product, position=item.position)
+                                  for item in source.items.all())
+    return copy
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def shelf_duplicate(request, pk):
+    copy = duplicate_shelf(visible_shelf(request, pk), request.user)
+    messages.success(request, "Salinan shelf dibuat sebagai shelf privat. Ubah sesukamu.")
+    return redirect("shelves:edit", copy.pk)
+
+
+def shelf_export(request, pk):
+    shelf = visible_shelf(request, pk)
+    _, compared, rows, _ = comparison_data(request, shelf, request.GET.getlist("banding"))
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="shelf-{shelf.pk}.csv"'
+    response.write("﻿")  # BOM so spreadsheet apps read the text as UTF-8
+    writer = csv.writer(response)
+    writer.writerow(["Kriteria", *(p.product_name for p in compared)])
+    for row in rows:
+        writer.writerow([row["label"], *("Tidak diketahui" if c["value"] in (None, "") else c["value"]
+                                          for c in row["cells"])])
+    return response
 
 
 def shelf_detail(request, pk):

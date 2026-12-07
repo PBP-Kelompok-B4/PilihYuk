@@ -435,3 +435,38 @@ class CorrectionLinkTests(TestCase):
         self.assertContains(response, f'href="{submit_a}"')
         self.assertNotContains(response, f'href="{reverse("data_correction:submit", args=[b.pk])}"')
         self.assertNotContains(response, f'href="{submit_a}?field=proteins_100g"')
+
+
+class ShelfDuplicateExportViewTests(TestCase):
+    def setUp(self):
+        from accounts.tests import make_user
+        self.owner = make_user()
+        self.other = make_user(email="budi@email.com", name="Budi")
+        self.shelf = Shelf.objects.create(name="Mie instan", owner=self.owner)
+        self.a = Product.objects.create(product_name="Mi A", source="manual", sodium_100g=0.9)
+        self.b = Product.objects.create(product_name="Mi B", source="manual")
+        ShelfItem.objects.create(shelf=self.shelf, product=self.a, position=0)
+        ShelfItem.objects.create(shelf=self.shelf, product=self.b, position=1)
+        self.secret = Shelf.objects.create(name="Rahasia", owner=self.owner, is_private=True)
+
+    def test_duplicate_makes_a_private_copy_for_the_viewer(self):
+        url = reverse("shelves:duplicate", args=[self.shelf.pk])
+        self.assertRedirects(self.client.post(url), f"{reverse('accounts:login')}?next={url}")
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        r = self.client.post(url)
+        copy = Shelf.objects.get(owner=self.other)
+        self.assertRedirects(r, reverse("shelves:edit", args=[copy.pk]))
+        self.assertEqual((copy.name, copy.is_private), ("Mie instan (salinan)", True))
+        self.assertEqual([i.product for i in copy.items.all()], [self.a, self.b])
+        self.assertEqual(self.client.post(reverse("shelves:duplicate", args=[self.secret.pk])).status_code, 404)
+
+    def test_export_writes_the_compared_table_as_csv(self):
+        r = self.client.get(reverse("shelves:export", args=[self.shelf.pk]),
+                            {"banding": [self.a.pk, self.b.pk]})
+        self.assertEqual(r["Content-Type"], "text/csv; charset=utf-8")
+        self.assertIn('filename="shelf-', r["Content-Disposition"])
+        lines = r.content.decode("utf-8-sig").splitlines()
+        self.assertEqual(lines[0], "Kriteria,Mi A,Mi B")
+        self.assertTrue(any(line.startswith("Natrium,") and "Tidak diketahui" in line for line in lines))
+        self.assertEqual(self.client.get(reverse("shelves:export", args=[self.secret.pk])).status_code, 404)
