@@ -148,6 +148,8 @@
         controller = current;
         const url = new URL(window.location.pathname, window.location.href);
         boxes.filter(box => box.checked).forEach(box => url.searchParams.append('banding', box.value));
+        const preferences = new URLSearchParams(window.location.search).get('preferensi');
+        if (preferences) url.searchParams.set('preferensi', preferences);
         const partial = new URL(url);
         partial.searchParams.set('partial', '1');
         try {

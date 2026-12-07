@@ -470,3 +470,74 @@ class ShelfDuplicateExportViewTests(TestCase):
         self.assertEqual(lines[0], "Kriteria,Mi A,Mi B")
         self.assertTrue(any(line.startswith("Natrium,") and "Tidak diketahui" in line for line in lines))
         self.assertEqual(self.client.get(reverse("shelves:export", args=[self.secret.pk])).status_code, 404)
+
+
+class ShelfFigmaActionsTests(TestCase):
+    def setUp(self):
+        from accounts.tests import make_user
+        self.owner = make_user()
+        self.other = make_user(email="budi@email.com", name="Budi")
+        self.shelf = Shelf.objects.create(name="Mie instan", store_context="Minimarket", owner=self.owner)
+        self.a = Product.objects.create(product_name="Mi A", source="manual", proteins_100g=9, sodium_100g=0.9)
+        self.b = Product.objects.create(product_name="Mi B", source="manual", proteins_100g=7)
+        ShelfItem.objects.create(shelf=self.shelf, product=self.a, position=0)
+        ShelfItem.objects.create(shelf=self.shelf, product=self.b, position=1)
+
+    def test_owner_moves_products_and_toggles_visibility(self):
+        self.client.force_login(self.owner)
+        url = reverse("shelves:item_move", args=[self.shelf.pk, self.b.pk])
+        self.assertRedirects(self.client.post(url, {"arah": "naik"}), reverse("shelves:edit", args=[self.shelf.pk]) + "#produk",
+                             fetch_redirect_response=False)
+        self.assertEqual([i.product for i in self.shelf.items.all()], [self.b, self.a])
+        self.client.post(url, {"arah": "naik"})
+        self.assertEqual([i.product for i in self.shelf.items.all()], [self.b, self.a])
+        self.client.post(reverse("shelves:visibility", args=[self.shelf.pk]))
+        self.shelf.refresh_from_db()
+        self.assertTrue(self.shelf.is_private)
+        edit = self.client.get(reverse("shelves:edit", args=[self.shelf.pk])).content.decode()
+        for text in ("Ringkasan", "Jadikan publik", "Lihat Shelf", "Batalkan perubahan", "Turunkan Mi A"):
+            self.assertIn(text, edit)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(url, {"arah": "turun"}).status_code, 404)
+        self.assertEqual(self.client.post(reverse("shelves:visibility", args=[self.shelf.pk])).status_code, 404)
+
+    def test_preference_switch_and_missing_data_callout(self):
+        self.owner.nutrition_preferences.create(nutrient="sodium", direction="min", weight=3)
+        self.client.force_login(self.owner)
+        url = reverse("shelves:detail", args=[self.shelf.pk])
+        on = self.client.get(url).context
+        off = self.client.get(url, {"preferensi": "0"}).context
+        self.assertTrue(on["preferred_rows"])
+        self.assertEqual((off["preferred_rows"], off["preferences_off"]), ([], True))
+        self.assertTrue(on["needs_data"])
+        self.assertContains(self.client.get(url), "Buka Antrean Data")
+
+    def test_list_sort_context_top_shelf_and_card_save(self):
+        self.shelf.saves.create(user=self.other)
+        Shelf.objects.create(name="Kopi kantor", store_context="Kantor", owner=self.other)
+        self.client.force_login(self.other)
+        r = self.client.get(reverse("shelves:list"))
+        self.assertEqual(r.context["top"], self.shelf)
+        self.assertContains(r, "Hapus dari Shelf Saya")
+        r = self.client.get(reverse("shelves:list"), {"konteks": "Kantor"})
+        self.assertEqual([s.name for s in r.context["page"]], ["Kopi kantor"])
+        self.assertIsNone(r.context["top"])
+        self.assertContains(self.client.get(reverse("shelves:list"), {"q": "zzz"}), "Hapus pencarian")
+        save = reverse("shelves:save", args=[self.shelf.pk])
+        listing = reverse("shelves:list") + "?urutan=populer"
+        self.assertRedirects(self.client.post(save, {"saved": "0", "next": listing}), listing)
+        self.assertRedirects(self.client.post(save, {"saved": "1", "next": "https://evil.example/"}),
+                             reverse("shelves:detail", args=[self.shelf.pk]))
+
+    def test_mine_search_and_sort(self):
+        Shelf.objects.create(name="Air mineral", owner=self.owner)
+        self.client.force_login(self.owner)
+        r = self.client.get(reverse("shelves:mine"), {"urutan": "nama"})
+        self.assertEqual([s.name for s in r.context["own"]], ["Air mineral", "Mie instan"])
+        r = self.client.get(reverse("shelves:mine"), {"q": "mie"})
+        self.assertEqual([s.name for s in r.context["own"]], ["Mie instan"])
+        api = self.client.get(reverse("shelves_api:mine"), {"urutan": "nama"}).json()
+        self.assertEqual([s["name"] for s in api["own"]["results"]], ["Air mineral", "Mie instan"])
+        listed = self.client.get(reverse("shelves_api:list")).json()["results"][0]
+        self.assertIn("created_at", listed)
+        self.assertIs(listed["saved"], False)

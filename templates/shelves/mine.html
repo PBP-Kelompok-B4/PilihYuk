@@ -12,6 +12,18 @@
         <a href="{% url 'shelves:create' %}" class="btn-brand btn-small">+ Buat Shelf</a>
     </div>
 
+    <form method="get" role="search" class="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <label for="mine-q" class="sr-only">Cari di Shelf Saya</label>
+        <input id="mine-q" type="search" name="q" value="{{ query }}" placeholder="Cari shelf berdasarkan nama…" class="w-full rounded-[14px] bg-white px-4 py-3 text-sm placeholder:text-muted focus:outline-none sm:max-w-md">
+        <label for="mine-sort" class="text-sm text-muted">Urutkan</label>
+        <select id="mine-sort" name="urutan" class="rounded-[14px] bg-white px-3 py-3 text-sm">
+            <option value="terbaru"{% if sort != "nama" %} selected{% endif %}>Terakhir diperbarui</option>
+            <option value="nama"{% if sort == "nama" %} selected{% endif %}>Nama A–Z</option>
+        </select>
+        <button type="submit" class="btn-white btn-small">Terapkan</button>
+        {% if query %}<a href="{% url 'shelves:mine' %}" class="text-sm font-semibold text-brand hover:underline">Hapus pencarian</a>{% endif %}
+    </form>
+
     <section class="mt-8">
         <h2 id="own-title" class="text-lg font-bold">Buatanmu <span class="text-sm font-normal text-muted">({{ own.paginator.count }})</span></h2>
         {% if own.object_list %}

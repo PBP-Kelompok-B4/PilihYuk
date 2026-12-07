@@ -14,13 +14,14 @@ from product_catalog.models import Product
 from .forms import ShelfForm, ShelfItemForm
 from .models import SavedShelf, Shelf, ShelfItem
 from .serializers import ShelfSerializer
-from .views import comparison_data, detail_json, duplicate_shelf, paginate, product_card, public_shelves, shelves_with_counts, visible_shelf
+from .views import comparison_data, detail_json, duplicate_shelf, mine_shelves, saved_ids, paginate, product_card, public_shelves, shelves_with_counts, visible_shelf
 
 logger = logging.getLogger(__name__)
 
 
-def page_data(page):
-    return {"results": ShelfSerializer(page, many=True).data, "page": page.number,
+def page_data(page, request=None):
+    context = {"saved_ids": saved_ids(request, page)} if request else {}
+    return {"results": ShelfSerializer(page, many=True, context=context).data, "page": page.number,
             "num_pages": page.paginator.num_pages, "count": page.paginator.count}
 
 
@@ -61,19 +62,16 @@ def shelf_list(request):
         shelf.owner = request.user
         shelf.save()
         return Response(counted(shelf.pk), status=status.HTTP_201_CREATED)
-    return Response(page_data(paginate(request, public_shelves(request)[1])))
+    return Response(page_data(paginate(request, public_shelves(request)[1]), request))
 
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def shelf_mine(request):
-    shelves = shelves_with_counts()
-    return Response({
-        "own": page_data(paginate(request, shelves.filter(owner=request.user))),
-        "saved": page_data(paginate(request, shelves.filter(saves__user=request.user, is_private=False)
-                                    .exclude(owner=request.user), "saved_page")),
-    })
+    _, own, saved = mine_shelves(request)
+    return Response({"own": page_data(paginate(request, own)),
+                     "saved": page_data(paginate(request, saved, "saved_page"))})
 
 
 @api_view(["GET", "PUT", "DELETE"])

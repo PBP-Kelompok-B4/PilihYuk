@@ -4,6 +4,13 @@
         <b class="block truncate text-sm" data-name>{{ product.product_name|default:"Tanpa nama" }}</b>
         <span class="block truncate text-xs text-muted" data-brand>{{ product.brand }}{% if product.brand and product.quantity %} · {% endif %}{{ product.quantity }}</span>
     </span>
+    {% if move_action %}
+    <form method="post" action="{{ move_action }}" class="flex">
+        {% csrf_token %}
+        <button type="submit" name="arah" value="naik" aria-label="Naikkan {{ product.product_name }}" class="flex h-8 w-8 items-center justify-center rounded-lg bg-white hover:text-brand"{% if first %} disabled{% endif %}>↑</button>
+        <button type="submit" name="arah" value="turun" aria-label="Turunkan {{ product.product_name }}" class="flex h-8 w-8 items-center justify-center rounded-lg bg-white hover:text-brand"{% if last %} disabled{% endif %}>↓</button>
+    </form>
+    {% endif %}
     <form method="post" action="{{ action }}" data-remove>
         {% csrf_token %}
         <button type="submit"

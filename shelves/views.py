@@ -9,6 +9,7 @@ from django.db.models import Count, Prefetch, Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from product_catalog.models import Product
@@ -19,6 +20,7 @@ from .models import MAX_SHELF_ITEMS, SavedShelf, Shelf, ShelfItem
 
 PAGE_SIZE = 12
 SHELF_SORTS = {"terbaru": "-updated_at", "populer": "-save_count", "produk": "-item_count"}
+MINE_SORTS = {"terbaru": "-updated_at", "nama": "name"}
 logger = logging.getLogger(__name__)
 
 
@@ -81,6 +83,28 @@ def public_shelves(request):
     return query, shelves
 
 
+def mine_shelves(request):
+    query = request.GET.get("q", "").strip()
+    sort = MINE_SORTS.get(request.GET.get("urutan"), MINE_SORTS["terbaru"])
+    shelves = shelves_with_counts().order_by(sort, "-pk")
+    if query:
+        shelves = shelves.filter(Q(name__icontains=query) | Q(store_context__icontains=query))
+    own = shelves.filter(owner=request.user)
+    saved = shelves.filter(saves__user=request.user, is_private=False).exclude(owner=request.user)
+    return query, own, saved
+
+
+def top_shelf():
+    return (shelves_with_counts().filter(is_private=False, item_count__gte=2, save_count__gte=1)
+            .order_by("-save_count", "-updated_at", "-pk").first())
+
+
+def saved_ids(request, shelves):
+    if not request.user.is_authenticated:
+        return set()
+    return set(SavedShelf.objects.filter(user=request.user, shelf__in=list(shelves)).values_list("shelf_id", flat=True))
+
+
 def paginate(request, queryset, param="page"):
     return Paginator(queryset, PAGE_SIZE).get_page(request.GET.get(param))
 
@@ -91,18 +115,24 @@ def shelf_list(request):
     if wants_json(request):
         return JsonResponse({"results": [serialize_shelf(s) for s in page], "page": page.number,
                              "num_pages": page.paginator.num_pages, "count": page.paginator.count})
-    return render(request, "shelves/list.html", {"page": page, "query": query})
+    context = request.GET.get("konteks", "")
+    return render(request, "shelves/list.html", {
+        "page": page, "query": query, "context": context, "sort": request.GET.get("urutan") or "terbaru",
+        "sorts": [("terbaru", "Terbaru diperbarui"), ("populer", "Populer"), ("produk", "Paling banyak produk")],
+        "contexts": ["Minimarket", "Kantor", "Dapur"], "saved_ids": saved_ids(request, page),
+        "top": None if query or context else top_shelf(),
+    })
 
 
 @login_required
 def shelf_mine(request):
-    shelves = shelves_with_counts()
-    own = paginate(request, shelves.filter(owner=request.user))
-    saved = paginate(request, shelves.filter(saves__user=request.user, is_private=False)
-                     .exclude(owner=request.user), "saved_page")
+    query, own, saved = mine_shelves(request)
+    own, saved = paginate(request, own), paginate(request, saved, "saved_page")
     if wants_json(request):
         return JsonResponse({"own": [serialize_shelf(s) for s in own], "saved": [serialize_shelf(s) for s in saved]})
-    return render(request, "shelves/mine.html", {"own": own, "saved": saved})
+    return render(request, "shelves/mine.html", {"own": own, "saved": saved, "query": query,
+                                                 "saved_ids": {shelf.pk for shelf in saved},
+                                                 "sort": request.GET.get("urutan") or "terbaru"})
 
 
 def visible_shelf(request, pk):
@@ -115,7 +145,8 @@ def visible_shelf(request, pk):
 def comparison_data(request, shelf, chosen):
     products = [i.product for i in shelf.items.select_related("product").filter(product__is_active=True)]
     compared = [p for p in products if str(p.pk) in chosen][:MAX_COMPARED] or products[:MAX_COMPARED]
-    preferences = list(request.user.nutrition_preferences.all()) if request.user.is_authenticated else []
+    use_preferences = request.user.is_authenticated and request.GET.get("preferensi") != "0"
+    preferences = list(request.user.nutrition_preferences.all()) if use_preferences else []
     rows = comparison_rows(compared, preferences)
     is_saved = request.user.is_authenticated and shelf.saves.filter(user=request.user).exists()
     return products, compared, rows, is_saved
@@ -144,6 +175,39 @@ def shelf_duplicate(request, pk):
     return redirect("shelves:edit", copy.pk)
 
 
+def move_item(shelf, product_id, step):
+    items = list(shelf.items.all())
+    index = next((i for i, item in enumerate(items) if item.product_id == product_id), None)
+    if index is None:
+        raise Http404
+    target = index + step
+    if 0 <= target < len(items):
+        items[index], items[target] = items[target], items[index]
+        for position, item in enumerate(items):
+            item.position = position
+        ShelfItem.objects.bulk_update(items, ["position"])
+        shelf.save(update_fields=["updated_at"])
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def shelf_item_move(request, pk, product_id):
+    shelf = get_object_or_404(Shelf.objects.select_for_update(), pk=pk, owner=request.user)
+    move_item(shelf, product_id, -1 if request.POST.get("arah") == "naik" else 1)
+    return redirect(reverse("shelves:edit", args=[pk]) + "#produk")
+
+
+@login_required
+@require_POST
+def shelf_visibility(request, pk):
+    shelf = get_object_or_404(Shelf, pk=pk, owner=request.user)
+    shelf.is_private = not shelf.is_private
+    shelf.save(update_fields=["is_private", "updated_at"])
+    messages.success(request, "Shelf sekarang privat." if shelf.is_private else "Shelf sekarang publik.")
+    return redirect("shelves:edit", pk)
+
+
 def shelf_export(request, pk):
     shelf = visible_shelf(request, pk)
     _, compared, rows, _ = comparison_data(request, shelf, request.GET.getlist("banding"))
@@ -164,7 +228,9 @@ def shelf_detail(request, pk):
     if wants_json(request):
         return JsonResponse(detail_json(shelf, products, compared, rows, is_saved))
     context = {"shelf": shelf, "products": products, "compared": compared, "rows": rows,
-               "max_compared": MAX_COMPARED, "preferred_rows": [r for r in rows if r.get("preferred")]}
+               "max_compared": MAX_COMPARED, "preferred_rows": [r for r in rows if r.get("preferred")],
+               "preferences_off": request.GET.get("preferensi") == "0",
+               "needs_data": any(c["value"] in (None, "", "unknown") for r in rows for c in r["cells"])}
     if request.GET.get("partial"):
         return render(request, "shelves/_comparison.html", context)
     return render(request, "shelves/detail.html", {
@@ -284,4 +350,7 @@ def shelf_save(request, pk):
     if wants_json(request):
         return JsonResponse({"saved": saved, "save_count": shelf.saves.count()})
     messages.success(request, "Shelf disimpan ke Shelf Saya." if saved else "Shelf dihapus dari Shelf Saya.")
+    next_url = request.POST.get("next", "")
+    if url_has_allowed_host_and_scheme(next_url, {request.get_host()}, request.is_secure()):
+        return redirect(next_url)
     return redirect("shelves:detail", pk=shelf.pk)
