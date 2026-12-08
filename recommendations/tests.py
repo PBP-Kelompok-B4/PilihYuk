@@ -74,11 +74,11 @@ class RecommendationModelTests(TestCase):
                 value=RecommendationVote.DISAGREE,
             )
 
-    def test_vote_only_accepts_agree_or_disagree(self):
+    def test_vote_rejects_values_outside_the_three_choices(self):
         vote = RecommendationVote(
             recommendation=self.create_recommendation(),
             user=self.voter,
-            value=0,
+            value=5,
         )
 
         with self.assertRaises(ValidationError):
@@ -88,7 +88,7 @@ class RecommendationModelTests(TestCase):
             RecommendationVote.objects.create(
                 recommendation=vote.recommendation,
                 user=self.voter,
-                value=0,
+                value=5,
             )
 
 
@@ -146,6 +146,47 @@ class RecommendationPageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Recommendation.objects.exists())
 
+    def test_replacement_choices_show_product_scores_without_filtering_them_out(self):
+        scored = Product.objects.create(
+            source="manual",
+            product_name="Produk Berskor",
+            category="Minuman",
+            nutrition_grade="b",
+            environmental_grade="a-plus",
+            nova_group=2,
+        )
+        unknown_scores = Product.objects.create(
+            source="manual",
+            product_name="Produk Tanpa Skor",
+            category="Minuman",
+        )
+        Product.objects.create(
+            source="manual",
+            product_name="Produk Nonaktif",
+            category="Minuman",
+            is_active=False,
+        )
+        self.client.force_login(self.author)
+
+        response = self.client.get(reverse("recommendations:create", args=[self.source.pk]))
+
+        choices = response.context["form"].fields["replacement_product"].choices
+        labels = {value.value: label for value, label in choices if value}
+        self.assertEqual(
+            labels[scored.pk],
+            "Produk Berskor · Nutri-Score B · Green-Score A+ · NOVA 2",
+        )
+        self.assertEqual(
+            labels[unknown_scores.pk],
+            "Produk Tanpa Skor · Nutri-Score belum tersedia · Green-Score belum tersedia · NOVA belum tersedia",
+        )
+        self.assertNotIn(self.source.pk, labels)
+        self.assertNotIn(self.other_category.pk, labels)
+        self.assertNotIn(
+            Product.objects.get(product_name="Produk Nonaktif").pk,
+            labels,
+        )
+
 
 class RecommendationListTests(TestCase):
     def setUp(self):
@@ -196,7 +237,7 @@ class RecommendationVotingTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.json(),
-            {"value": 1, "agree_count": 1, "disagree_count": 0, "score": 1},
+            {"value": 1, "agree_count": 1, "neutral_count": 0, "disagree_count": 0, "score": 1},
         )
         self.assertEqual(
             RecommendationVote.objects.get(recommendation=self.recommendation, user=self.voter).value,
@@ -218,7 +259,7 @@ class RecommendationVotingTests(TestCase):
         )
         self.assertEqual(
             response.json(),
-            {"value": -1, "agree_count": 0, "disagree_count": 1, "score": -1},
+            {"value": -1, "agree_count": 0, "neutral_count": 0, "disagree_count": 1, "score": -1},
         )
 
         response = self.client.post(
@@ -228,7 +269,7 @@ class RecommendationVotingTests(TestCase):
         )
         self.assertEqual(
             response.json(),
-            {"value": None, "agree_count": 0, "disagree_count": 0, "score": 0},
+            {"value": None, "agree_count": 0, "neutral_count": 0, "disagree_count": 0, "score": 0},
         )
         self.assertFalse(
             RecommendationVote.objects.filter(recommendation=self.recommendation, user=self.voter).exists()
@@ -239,9 +280,26 @@ class RecommendationVotingTests(TestCase):
         self.assertRedirects(response, f"{reverse('accounts:login')}?next={self.url}")
 
         self.client.force_login(self.voter)
-        response = self.client.post(self.url, {"value": "0"}, HTTP_ACCEPT="application/json")
+        response = self.client.post(self.url, {"value": "2"}, HTTP_ACCEPT="application/json")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json(), {"error": "Pilihan suara tidak valid."})
+        self.assertFalse(RecommendationVote.objects.exists())
+
+    def test_neutral_web_vote_is_selected_counted_and_can_be_withdrawn(self):
+        self.client.force_login(self.voter)
+        self.client.post(self.url, {"value": -1})
+        response = self.client.post(self.url, {"value": 0}, HTTP_ACCEPT="application/json")
+        self.assertEqual(response.json(), {
+            "value": 0, "agree_count": 0, "neutral_count": 1, "disagree_count": 0, "score": 0,
+        })
+        page = self.client.get(reverse("recommendations:detail", args=[self.recommendation.pk]))
+        self.assertContains(page, 'value="0" aria-pressed="true"')
+        self.assertContains(page, 'data-neutral-count>1</dd>')
+        self.assertContains(page, 'data-current-vote="0"')
+        self.assertEqual(RecommendationVote.objects.get().get_value_display(), "Netral")
+        self.assertIn("Netral", str(RecommendationVote.objects.get()))
+        fallback = self.client.post(self.url, {"value": 0}, follow=True)
+        self.assertContains(fallback, 'data-neutral-count>0</dd>')
         self.assertFalse(RecommendationVote.objects.exists())
 
     def test_detail_marks_the_current_users_vote(self):

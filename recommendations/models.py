@@ -45,9 +45,11 @@ class Recommendation(models.Model):
 
 class RecommendationVote(models.Model):
     AGREE = 1
+    NEUTRAL = 0
     DISAGREE = -1
     VOTE_CHOICES = [
         (AGREE, "Setuju"),
+        (NEUTRAL, "Netral"),
         (DISAGREE, "Tidak setuju"),
     ]
 
@@ -73,10 +75,10 @@ class RecommendationVote(models.Model):
                 name="one_vote_per_user_per_recommendation",
             ),
             models.CheckConstraint(
-                condition=Q(value__in=[1, -1]),
+                condition=Q(value__in=[1, 0, -1]),
                 name="recommendation_vote_is_agree_or_disagree",
             ),
         ]
 
     def __str__(self):
-        return f"{self.user} {'setuju' if self.value == self.AGREE else 'tidak setuju'}"
+        return f"{self.user}: {self.get_value_display()}"

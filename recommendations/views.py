@@ -20,6 +20,7 @@ def recommendations_with_vote_counts():
         source_product__is_active=True, replacement_product__is_active=True,
     ).select_related("source_product", "replacement_product", "author").annotate(
         agree_count=Count("votes", filter=Q(votes__value=RecommendationVote.AGREE)),
+        neutral_count=Count("votes", filter=Q(votes__value=RecommendationVote.NEUTRAL)),
         disagree_count=Count("votes", filter=Q(votes__value=RecommendationVote.DISAGREE)),
         score=Count("votes", filter=Q(votes__value=RecommendationVote.AGREE))
         - Count("votes", filter=Q(votes__value=RecommendationVote.DISAGREE)),
@@ -37,6 +38,7 @@ def serialize_recommendation(recommendation):
         "replacement_product_id": recommendation.replacement_product_id,
         "reason": recommendation.reason,
         "agree_count": getattr(recommendation, "agree_count", 0),
+        "neutral_count": getattr(recommendation, "neutral_count", 0),
         "disagree_count": getattr(recommendation, "disagree_count", 0),
         "score": getattr(recommendation, "score", 0),
         "created_at": recommendation.created_at.isoformat(),
@@ -44,15 +46,19 @@ def serialize_recommendation(recommendation):
     }
 
 
-def recommendation_list(request):
-    recommendations = recommendations_with_vote_counts()
-    query = request.GET.get("q", "").strip()
+def filter_recommendations(recommendations, query, sort):
     if query:
         recommendations = recommendations.filter(
             Q(source_product__product_name__icontains=query) | Q(replacement_product__product_name__icontains=query)
         )
+    ordering = ("-score", "-created_at", "-pk") if sort == "skor" else ("-created_at", "-pk")
+    return recommendations.order_by(*ordering)
+
+
+def recommendation_list(request):
+    query = request.GET.get("q", "").strip()
     sort = request.GET.get("urutan", "")
-    recommendations = recommendations.order_by("-score", "-created_at") if sort == "skor" else recommendations.order_by("-created_at")
+    recommendations = filter_recommendations(recommendations_with_vote_counts(), query, sort)
     page = Paginator(recommendations, PAGE_SIZE).get_page(request.GET.get("page"))
     if wants_json(request):
         return JsonResponse({
@@ -135,8 +141,12 @@ def recommendation_delete(request, pk):
 
 @login_required
 @require_POST
+@transaction.atomic
 def recommendation_vote(request, pk):
-    recommendation = get_object_or_404(Recommendation, pk=pk)
+    recommendation = get_object_or_404(
+        Recommendation.objects.select_for_update(of=("self",)), pk=pk,
+        source_product__is_active=True, replacement_product__is_active=True,
+    )
     if recommendation.author_id == request.user.pk:
         message = "Kamu tidak dapat memberi suara pada rekomendasimu sendiri."
         if wants_json(request):
@@ -146,25 +156,23 @@ def recommendation_vote(request, pk):
         value = int(request.POST.get("value", ""))
     except ValueError:
         value = None
-    if value not in {RecommendationVote.AGREE, RecommendationVote.DISAGREE}:
+    if value not in {RecommendationVote.AGREE, RecommendationVote.NEUTRAL, RecommendationVote.DISAGREE}:
         return JsonResponse({"error": "Pilihan suara tidak valid."}, status=400)
-    with transaction.atomic():
-        vote = RecommendationVote.objects.select_for_update().filter(
-            recommendation=recommendation, user=request.user,
-        ).first()
-        if vote and vote.value == value:
-            vote.delete()
-            value = None
-        else:
-            RecommendationVote.objects.update_or_create(
-                recommendation=recommendation,
-                user=request.user,
-                defaults={"value": value},
-            )
+    vote = RecommendationVote.objects.filter(recommendation=recommendation, user=request.user).first()
+    if vote and vote.value == value:
+        vote.delete()
+        value = None
+    else:
+        RecommendationVote.objects.update_or_create(
+            recommendation=recommendation,
+            user=request.user,
+            defaults={"value": value},
+        )
     recommendation = get_object_or_404(recommendations_with_vote_counts(), pk=pk)
     data = {
         "value": value,
         "agree_count": recommendation.agree_count,
+        "neutral_count": recommendation.neutral_count,
         "disagree_count": recommendation.disagree_count,
         "score": recommendation.score,
     }

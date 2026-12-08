@@ -5,6 +5,7 @@
     const buttons = [...form.querySelectorAll('[data-vote-button]')];
     const status = form.querySelector('[data-vote-status]');
     const agreeCount = document.querySelector('[data-agree-count]');
+    const neutralCount = document.querySelector('[data-neutral-count]');
     const disagreeCount = document.querySelector('[data-disagree-count]');
     const score = document.querySelector('[data-score]');
 
@@ -35,6 +36,7 @@
 
             showCurrentVote(data.value);
             agreeCount.textContent = data.agree_count;
+            neutralCount.textContent = data.neutral_count;
             disagreeCount.textContent = data.disagree_count;
             score.textContent = data.score;
             status.textContent = data.value === null ? 'Suara ditarik.' : 'Suara disimpan.';
