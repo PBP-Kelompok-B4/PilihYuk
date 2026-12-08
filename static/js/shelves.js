@@ -45,6 +45,16 @@
         candidates.querySelectorAll('[data-add]').forEach(button => { button.disabled = total >= max; });
     }
 
+    function syncMoves() {
+        const rows = [...items.children];
+        rows.forEach((row, index) => {
+            const up = row.querySelector('[value=naik]');
+            if (!up) return;
+            up.disabled = index === 0;
+            row.querySelector('[value=turun]').disabled = index === rows.length - 1;
+        });
+    }
+
     async function post(url, body) {
         const response = await fetch(url, {
             method: 'POST', body, headers: {'Accept': 'application/json', 'X-CSRFToken': csrf},
@@ -87,7 +97,11 @@
             const data = await post(root.dataset.addUrl, new URLSearchParams({product: row.dataset.productId}));
             const item = fill(clone('[data-item-template]'), data.product);
             item.querySelector('[data-remove]').action = `${root.dataset.addUrl}${data.product.id}/hapus/`;
+            item.querySelector('[data-move]').action = `${root.dataset.addUrl}${data.product.id}/pindah/`;
+            item.querySelector('[value=naik]').setAttribute('aria-label', `Naikkan ${data.product.name}`);
+            item.querySelector('[value=turun]').setAttribute('aria-label', `Turunkan ${data.product.name}`);
             items.append(item);
+            syncMoves();
             markAdded(row, true);
             setTotal(data.item_count);
             showToast('Produk ditambahkan', data.product.name, 'success');
@@ -108,6 +122,7 @@
         try {
             const data = await post(form.action, new FormData(form));
             row.remove();
+            syncMoves();
             const candidate = candidates.querySelector(`[data-product-id="${row.dataset.productId}"]`);
             if (candidate) markAdded(candidate, false);
             setTotal(data.item_count);

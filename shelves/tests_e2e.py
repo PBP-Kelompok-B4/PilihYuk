@@ -95,7 +95,6 @@ class ShelfEndToEndTests(StaticLiveServerTestCase):
             self.click(button)
         self.wait_text("2 / 12 produk")
 
-        self.browser.refresh()
         self.assertEqual(self.item_names(), ["Mie Goreng Satu", "Mie Kuah Dua"])
         self.click(self.browser.find_element("css selector", "[aria-label='Turunkan Mie Goreng Satu']"))
         WebDriverWait(self.browser, 10).until(lambda b: self.item_names() == ["Mie Kuah Dua", "Mie Goreng Satu"])

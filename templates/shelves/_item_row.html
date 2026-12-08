@@ -5,7 +5,7 @@
         <span class="block truncate text-xs text-muted" data-brand>{{ product.brand }}{% if product.brand and product.quantity %} · {% endif %}{{ product.quantity }}</span>
     </span>
     {% if move_action %}
-    <form method="post" action="{{ move_action }}" class="flex">
+    <form method="post" action="{{ move_action }}" class="flex" data-move>
         {% csrf_token %}
         <button type="submit" name="arah" value="naik" aria-label="Naikkan {{ product.product_name }}" class="flex h-8 w-8 items-center justify-center rounded-lg bg-white hover:text-brand"{% if first %} disabled{% endif %}>↑</button>
         <button type="submit" name="arah" value="turun" aria-label="Turunkan {{ product.product_name }}" class="flex h-8 w-8 items-center justify-center rounded-lg bg-white hover:text-brand"{% if last %} disabled{% endif %}>↓</button>
