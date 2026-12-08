@@ -91,7 +91,9 @@ python manage.py runserver
 python manage.py test
 ```
 
-Hasil terakhir (7 Desember): `check` bersih, 648 tes lulus (7 tes browser di `preferences` dilewati tanpa Chrome), cakupan baris 97% menurut `coverage report` (berkas tes ikut dihitung). Tes Modul 1 ada di `tests.py` dan paket `test_suites/`, sedangkan mapping dan manifes seed OFF ada di paket `seed/`.
+Tes browser (end-to-end) di `preferences` dan `shelves/tests_e2e.py` hanya berjalan dengan `PILIHYUK_BROWSER_TESTS=1` dan Chrome. Tes shelf memakai Selenium dan menguji daftar, masuk, membuat shelf, menambah dan mengurutkan produk, membandingkan, menduplikat, serta menyimpan shelf orang lain.
+
+Hasil terakhir (8 Desember): `check` bersih, 663 tes lulus (9 tes browser dilewati tanpa opt-in), cakupan baris 97% menurut `coverage report` (berkas tes ikut dihitung). Tes Modul 1 ada di `tests.py` dan paket `test_suites/`, sedangkan mapping dan manifes seed OFF ada di paket `seed/`.
 
 ## Tampilan
 

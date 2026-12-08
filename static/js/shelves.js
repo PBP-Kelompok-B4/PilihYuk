@@ -99,8 +99,9 @@
     });
 
     items.addEventListener('submit', async event => {
-        event.preventDefault();
         const form = event.target;
+        if (!form.matches('[data-remove]')) return;
+        event.preventDefault();
         const row = form.closest('li');
         const button = form.querySelector('button');
         button.disabled = true;
