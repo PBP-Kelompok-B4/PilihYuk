@@ -157,8 +157,22 @@ Belum ada verifikasi email, pendaftaran belum dibatasi, dan `SECURE_SSL_REDIRECT
 - CRUD: tambah, ubah, dan hapus preferensi; catat, ubah, dan hapus keputusan (termasuk hapus massal dan ekspor CSV).
 - Filter database: mencocokkan preferensi dengan kolom gizi `Product`, dan menyaring riwayat menurut kata kunci, shelf, dan tanggal.
 - Khusus login: seluruh isi modul bersifat pribadi.
-- AJAX: pratinjau jumlah produk yang lolos saat preferensi disunting, dan pemuatan riwayat.
+- AJAX: pratinjau gabungan saat draf preferensi disunting dan pembaruan riwayat saat filter berubah.
 - Catatan: nutrien dibatasi pada protein, serat, gula, natrium, lemak jenuh, dan energi. Aplikasi hanya menyaring dan mengurutkan, bukan memberi saran gizi.
+
+#### API Django untuk integrasi Flutter
+
+Flutter memakai sesi login Django untuk mengakses API modul ini. Permintaan yang mengubah data menyertakan token CSRF. Django membatasi preferensi dan keputusan pada pemilik akun, serta hanya menampilkan shelf milik pengguna atau shelf publik. Web dan API memakai fungsi yang sama untuk menyimpan draf dalam satu transaksi, menyaring riwayat, dan membuat ekspor CSV. Kontrak rute, validasi, dan tes ada di [`api_urls.py`](preferences/api_urls.py), [`serializers.py`](preferences/serializers.py), dan [`tests_api.py`](preferences/tests_api.py).
+
+| Metode dan endpoint (di bawah `/api/v1/preferences/`) | Fungsi |
+|---|---|
+| `GET /` | Membaca preferensi aktif pengguna. |
+| `POST /draft/` | Menyimpan draf enam nutrien sekaligus. Nutrien yang dinonaktifkan dihapus dari preferensi tersimpan. |
+| `POST /preview/combined/` | Menghitung jumlah produk yang dapat diperingkat dan mengembalikan contoh urutannya sebelum draf disimpan. |
+| `GET /decisions/history/` dan `GET /decisions/export/` | Membaca riwayat berpaginasi atau mengekspor CSV dengan filter kata kunci, shelf, dan tanggal yang sama. |
+| `GET /decisions/options/` | Memuat pilihan produk aktif dan shelf yang dapat diakses untuk formulir keputusan. |
+| `POST /decisions/`, `PATCH /decisions/<id>/`, `DELETE /decisions/<id>/` | Mencatat keputusan, mengubah catatan, atau menghapus satu keputusan. |
+| `POST /decisions/bulk-delete/` | Menghapus beberapa keputusan milik pengguna dalam satu transaksi. |
 
 ## AI Disclosure
 
@@ -197,4 +211,8 @@ AI juga memiliki keterbatasan dalam menafsirkan spesifikasi. Contohnya, desain m
 
 Pengujian otomatis dan browser membantu memeriksa perilaku modul serta tampilan pada beberapa ukuran layar. Namun, hasil tersebut tidak menggantikan pemeriksaan perangkat nyata, integrasi terbaru antaranggota, atau pengujian deployment PWS, PostgreSQL, dan proxy. Klaim pengujian dalam dokumentasi dibatasi pada pemeriksaan yang benar-benar dijalankan. Saya tetap bertanggung jawab untuk memahami kode, meninjau hasil AI, dan memastikan implementasi akhir sesuai kebutuhan proyek.
 
-Log Obrolan / Riwayat: [Tautan log chat atau ringkasan obrolan](https://chatgpt.com/s/cx_6aeabe902cd88191aa22b0035cf65f99)
+Untuk integrasi Proyek Akhir Semester di repo web ini, saya memakai Codex untuk melengkapi endpoint Django REST Framework dan tesnya berdasarkan kontrak yang dibutuhkan Flutter. Saya meminta agar API memakai ulang aturan yang sudah ada di web, menjaga autentikasi sesi dan CSRF, dan menguji isolasi data antar pengguna. Salah satu temuan saat peninjauan adalah empat rute baru masih merespons `404` di PWS walaupun tes lokal lulus. Saya menindaklanjutinya dengan merilis perubahan backend melalui `dev` lalu `main`. Pemeriksaan ulang mendapati rute riwayat merespons `403` untuk pengunjung tanpa sesi. Pemeriksaan itu mengonfirmasi akses tamu ditolak dan perlu dilengkapi dengan uji memakai akun yang login untuk memverifikasi alur baca dan tulis.
+
+Pada verifikasi backend sebelum commit, `manage.py check` lulus, pemeriksaan migrasi tidak menemukan perubahan, dan dari 542 tes Django, 535 lulus serta 7 dilewati. Tes API mencakup validasi dan kepemilikan draf, penyaringan riwayat dan ekspor, serta visibilitas shelf pada pilihan produk.
+
+Log Obrolan / Riwayat: [Tautan log chat atau ringkasan obrolan](https://chatgpt.com/s/cx_6b19715263f48191b35bc8e2923a5880)
