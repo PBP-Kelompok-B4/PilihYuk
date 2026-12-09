@@ -130,7 +130,8 @@ def profile(request):
             form.add_error("email", "Email ini sudah dipakai akun lain.")
             return Response({"status": False, "errors": form.errors}, status=status.HTTP_400_BAD_REQUEST)
     # Hanya pemilik akun yang melihat emailnya sendiri, untuk mengisi formulir ubah data.
-    response = Response({"status": True, "display_name": user.first_name, "email": user.email, "is_staff": user.is_staff})
+    response = Response({"status": True, "display_name": user.first_name, "username": user.username,
+                         "email": user.email, "is_staff": user.is_staff})
     response["Cache-Control"] = "private, no-store"
     return response
 

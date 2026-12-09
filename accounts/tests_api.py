@@ -114,7 +114,7 @@ class ProfileApiTests(APITestCase):
 
     def test_get_returns_own_data(self):
         data = self.client.get("/api/v1/auth/profile/").json()
-        self.assertEqual((data["display_name"], data["email"]), ("Ani", "a@example.com"))
+        self.assertEqual((data["display_name"], data["email"], data["username"]), ("Ani", "a@example.com", "a@example.com"))
 
     def test_patch_name_keeps_email_and_changing_email_needs_password(self):
         r = self.client.patch("/api/v1/auth/profile/", {"display_name": "Ani B"}, format="json")
