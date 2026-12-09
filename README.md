@@ -136,7 +136,7 @@ Belum ada verifikasi email, pendaftaran belum dibatasi, dan `SECURE_SSL_REDIRECT
 - Filter database: kandidat produk shelf dari tabel `Product`.
 - Khusus login: membuat dan menyunting shelf, shelf privat, dan koleksi tersimpan.
 - AJAX: tambah dan keluarkan produk, simpan shelf, dan pilih produk yang dibandingkan.
-- Catatan: satu shelf paling banyak 12 produk. Nilai `"unknown"` ditampilkan apa adanya dan ditautkan ke modul 4. Bagi pengguna login, urutan baris mengikuti preferensi (modul 5) dan ada tombol "Pilih ini" yang mencatat keputusan.
+- Catatan: satu shelf paling banyak 12 produk. Nilai `"unknown"` ditampilkan sebagai "Tidak diketahui" dan ditautkan ke modul 4. Bagi pengguna login, urutan baris mengikuti preferensi (modul 5) dan ada tombol "Pilih ini" yang mencatat keputusan.
 
 ### 3. Rekomendasi Komunitas (Rafael Arlen Wijanarko) · `/rekomendasi/`
 

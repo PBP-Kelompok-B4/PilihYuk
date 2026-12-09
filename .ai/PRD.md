@@ -116,7 +116,7 @@ Dipakai semua modul untuk butir 6, jadi tidak dinilai sendiri. Memakai `User` ba
 | F-2.5 | Maksimal 12 produk per shelf |
 | F-2.6 | Tabel pembanding: Nutri-Score, Green-Score, NOVA, kemasan, asal, dan gizi utama (energi, protein, lemak, lemak jenuh, karbohidrat, gula, serat, natrium) |
 | F-2.7 | Nilai terbaik tiap baris ditandai, hanya bila minimal dua produk punya nilai yang bisa diperingkat |
-| F-2.8 | `"unknown"` dan `"not-applicable"` tampil apa adanya, tidak diperingkat, dan menaut ke pengajuan koreksi Modul 4 |
+| F-2.8 | `"unknown"` tampil sebagai "Tidak diketahui" dan `"not-applicable"` sebagai "Tidak berlaku", tidak diperingkat, dan menaut ke pengajuan koreksi Modul 4 |
 | F-2.9 | Skor lingkungan estimasi tampil berbeda dari nilai resmi |
 | F-2.10 | Bila pengguna login dan punya preferensi, urutan baris mengikuti Modul 5 |
 | F-2.11 | Kandidat produk bisa difilter lewat query di database |
