@@ -1,6 +1,6 @@
 # Handoff: PilihYuk (PBP midterm project)
 
-Date: 2026-11-30. Project state, notes that live nowhere else, and open items. `README.md` in this folder indexes the other docs.
+Date: 2026-12-09. Project state, notes that live nowhere else, and open items. `README.md` in this folder indexes the other docs.
 
 ## Goal
 
@@ -14,6 +14,7 @@ A Flutter app in `PBP-Kelompok-B4/PilihYuk-Mobile` reads and writes this site's 
 - `shelves/` (30 November): GET list and POST create, `mine/`, `<id>/` (GET with repeated `?compare=`, PUT, DELETE 204), `<id>/candidates/?q=`, `<id>/products/` POST `{product}`, `<id>/products/<pid>/` DELETE, `<id>/save/` PUT and DELETE. Detail adds `notes` and `is_owner`. PUT keeps fields the body leaves out, so a missing `is_private` never makes a private shelf public, and a body that is not a JSON object gets 400. The HTML views and the API share `visible_shelf`, `comparison_data` and `detail_json` in `shelves/views.py`.
 - `dev` was merged into `main` on 30 November and PWS serves `/api/v1/` (`/api/v1/shelves/` answers 200). Each later merge of `dev` into `main` redeploys. If a deploy is cancelled, read its log in the Actions tab.
 - Mobile: APK `v1.0.0-beta` (pre-release from `dev`) is on GitHub Releases, built by Bitrise from the repo's `bitrise.yml`. Details in the mobile repo's `.private/HANDOFF.md`.
+- 9 December: web `dev` (`a57b890`, 673 tests) is 10 commits ahead of `main`: Rafael's recommendations API (`31f7d6c`, `main` still has an empty `recommendations/api_urls.py`), shelf sort, reorder, duplicate, CSV, the remember-me and password-reset API, and the `own` flag. PWS serves none of these until `dev` is merged into `main`. Mobile `dev` (`0b00f31`, 129 Flutter tests) is 46 commits ahead of its `main`. The app's run flag is `--dart-define=API_BASE_URL=...` (renamed from `BASE_URL`). Local Chrome run: `runserver` on 8000, then `flutter run -d chrome --web-hostname localhost --web-port 8080 --dart-define=API_BASE_URL=http://localhost:8000` (only `localhost:8080` is a trusted origin locally).
 - Auth endpoints use `authentication_classes([])`, so DRF skips CSRF without `@csrf_exempt` (Tutorial 07 forbids it). They return `display_name` and `is_staff`, never the email.
 - Writes (decided 20 November): standard REST verbs with `SessionAuthentication`, never `@csrf_exempt`. Login sets a `csrftoken` cookie, and the app's `sendJson` in `lib/api.dart` sends it back as `X-CSRFToken` with a `Referer` (Django checks it on HTTPS), because `pbp_django_auth` 0.4.0 sends no CSRF header and has no PUT or DELETE. `accounts/tests_api.py` pins this flow.
 - No CORS package yet: the Android app does not need it. Add `django-cors-headers` only if someone runs the app in Chrome.
