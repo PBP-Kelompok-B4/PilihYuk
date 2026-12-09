@@ -128,3 +128,43 @@ class PreferencesAPITest(APITestCase):
         client.get(reverse("preferences:preference_list"))
         token = client.cookies["csrftoken"].value
         self.assertEqual(client.post(self.preferences, payload, format="json", HTTP_X_CSRFTOKEN=token).status_code, 201)
+
+    def test_draft_save_is_validated_and_scoped_to_current_user(self):
+        foreign = Preference.objects.create(user=self.other, nutrient="protein", direction="max")
+        rows = [{"nutrient": key, "active": key == "fiber", "direction": "min", "weight": 3}
+                for key in NUTRIENT_FIELDS]
+        url = reverse("preferences_api:preference-draft")
+        self.assertEqual(self.client.post(url, {"preferences": rows[:-1]}, format="json").status_code, 400)
+        self.assertTrue(Preference.objects.filter(pk=self.preference.pk).exists())
+        response = self.client.post(url, {"preferences": rows}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item["nutrient"] for item in response.json()], ["fiber"])
+        self.assertTrue(Preference.objects.filter(pk=foreign.pk).exists())
+        self.assertFalse(Preference.objects.filter(pk=self.preference.pk).exists())
+
+    def test_history_and_export_share_filters_and_keep_private_data_out(self):
+        self.decision.note = "=1+1"
+        self.decision.save(update_fields=["note"])
+        Decision.objects.create(user=self.other, product=self.product, note="private marker")
+        history = reverse("preferences_api:decision-history")
+        export = reverse("preferences_api:decision-export")
+        q = self.product.product_name
+        response = self.client.get(history, {"q": q}).json()
+        self.assertEqual([row["id"] for row in response["items"]], [self.decision.pk])
+        self.assertEqual(response["summary"]["total"], 1)
+        content = self.client.get(export, {"q": q}).json()["csv"]
+        self.assertIn("'=1+1", content)
+        self.assertNotIn("private marker", content)
+        self.assertEqual(self.client.get(history, {"q": "missing-match"}).json()["items"], [])
+
+    def test_decision_options_respect_shelf_visibility_and_membership(self):
+        shelf = make_shelf(self.user, self.product)
+        private = make_shelf(self.other, self.product, is_private=True)
+        inactive = make_product(is_active=False)
+        url = reverse("preferences_api:decision-options")
+        response = self.client.get(url, {"shelf": shelf.pk}).json()
+        self.assertIn(shelf.pk, [item["id"] for item in response["shelves"]])
+        self.assertNotIn(private.pk, [item["id"] for item in response["shelves"]])
+        self.assertEqual([item["id"] for item in response["products"]], [self.product.pk])
+        self.assertEqual(self.client.get(url, {"shelf": private.pk}).status_code, 404)
+        self.assertNotIn(inactive.pk, [item["id"] for item in self.client.get(url).json()["products"]])
