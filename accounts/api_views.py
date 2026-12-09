@@ -1,4 +1,5 @@
 from django.contrib.auth import login as auth_login, logout as auth_logout
+from django.core.cache import cache
 from django.db import IntegrityError
 from rest_framework import status
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
@@ -7,6 +8,31 @@ from rest_framework.response import Response
 
 from accounts.forms import LoginForm, RegisterForm, StyledPasswordResetForm
 from accounts.views import REMEMBER_SECONDS
+
+RESET_LIMIT = 3  # reset mails per email address per minute
+REGISTER_LIMIT = 10  # sign-ups per client address per minute
+WINDOW_SECONDS = 60
+
+
+def too_many(key, limit):
+    cache.add(key, 0, timeout=WINDOW_SECONDS)
+    try:
+        return cache.incr(key) > limit
+    except ValueError:  # the window ended between add and incr
+        cache.set(key, 1, timeout=WINDOW_SECONDS)
+        return 1 > limit
+
+
+def client_address(request):
+    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[0].strip()
+    return forwarded or request.META.get("REMOTE_ADDR", "")
+
+
+def throttled():
+    response = Response({"status": False, "message": "Terlalu sering. Coba lagi dalam satu menit."},
+                        status=status.HTTP_429_TOO_MANY_REQUESTS)
+    response["Retry-After"] = str(WINDOW_SECONDS)
+    return response
 
 # Ketiga view memakai authentication_classes([]): tanpa sesi yang dikenali, DRF tidak memeriksa CSRF,
 # jadi pbp_django_auth (yang tidak mengirim token CSRF) bisa memanggilnya tanpa @csrf_exempt.
@@ -50,6 +76,8 @@ def password_reset(request):
     form = StyledPasswordResetForm(request.data)
     if not form.is_valid():
         return Response({"status": False, "errors": form.errors}, status=status.HTTP_400_BAD_REQUEST)
+    if too_many(f"accounts:reset:{form.cleaned_data['email'].lower()}", RESET_LIMIT):
+        return throttled()
     form.save(request=request._request, use_https=request.is_secure(),
               email_template_name="accounts/password_reset_email.txt",
               subject_template_name="accounts/password_reset_subject.txt")
@@ -61,6 +89,8 @@ def password_reset(request):
 @authentication_classes([])
 @permission_classes([AllowAny])
 def register(request):
+    if too_many(f"accounts:register:{client_address(request)}", REGISTER_LIMIT):
+        return throttled()
     form = RegisterForm(request.data)
     if form.is_valid():
         try:

@@ -1,13 +1,18 @@
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.urls import reverse
 from rest_framework.test import APIClient, APITestCase
 
+from accounts.api_views import REGISTER_LIMIT, RESET_LIMIT
 from accounts.tests import PASSWORD, make_user, register_data
 
 User = get_user_model()
 
 
 class AuthApiTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+
     def setUp(self):
         # pbp_django_auth tidak mengirim token CSRF, jadi tes memakai klien yang tetap memeriksanya.
         self.client = APIClient(enforce_csrf_checks=True)
@@ -57,6 +62,9 @@ class AuthApiTests(APITestCase):
 
 
 class AuthApiRememberAndResetTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+
     def test_remember_follows_the_web_login(self):
         make_user()
         url = reverse("accounts_api:login")
@@ -76,3 +84,20 @@ class AuthApiRememberAndResetTests(APITestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("rani@email.com", mail.outbox[0].to)
         self.assertEqual(self.client.post(url, {"email": "bukan-email"}).status_code, 400)
+
+    def test_password_reset_is_limited_per_email(self):
+        from django.core import mail
+        make_user()
+        url = reverse("accounts_api:password_reset")
+        codes = [self.client.post(url, {"email": "rani@email.com"}).status_code for _ in range(RESET_LIMIT + 1)]
+        self.assertEqual(codes, [200] * RESET_LIMIT + [429])
+        self.assertEqual(len(mail.outbox), RESET_LIMIT)
+        self.assertEqual(self.client.post(url, {"email": "lain@email.com"}).status_code, 200)
+
+    def test_register_is_limited_per_address(self):
+        url = reverse("accounts_api:register")
+        for i in range(REGISTER_LIMIT):
+            self.client.post(url, {"email": "bad"}, REMOTE_ADDR="10.0.0.9")
+        limited = self.client.post(url, {"email": "bad"}, REMOTE_ADDR="10.0.0.9")
+        self.assertEqual(limited.status_code, 429)
+        self.assertNotEqual(self.client.post(url, {"email": "bad"}, REMOTE_ADDR="10.0.0.10").status_code, 429)
