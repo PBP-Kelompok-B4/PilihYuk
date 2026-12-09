@@ -98,5 +98,5 @@ Contoh item (natrium):
   1. Jalankan `.\env\Scripts\python.exe manage.py runserver`.
   2. Masuk di `http://127.0.0.1:8000/masuk/`.
   3. Buka `/api/v1/corrections/...`. POST dan PATCH lewat "Raw data" (`application/json`); DELETE lewat tombol merah.
-- **Emulator:** server yang sama, lalu di folder mobile jalankan `flutter run --dart-define=BASE_URL=http://10.0.2.2:8000`.
+- **Emulator:** server yang sama, lalu di folder mobile jalankan `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000`.
 - **Tes:** `tests_api_submit`, `tests_api_mine`, `tests_api_update`, `tests_api_moderation`, `tests_api_access`, `tests_api_flow`.

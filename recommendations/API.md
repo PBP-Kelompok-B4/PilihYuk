@@ -19,4 +19,4 @@ Produk harus aktif, berbeda, dan sekategori. Satu pasangan searah hanya dapat di
 
 Jalankan `python manage.py test recommendations` untuk menguji endpoint dan alur web modul ini.
 
-Untuk mencoba Flutter Web dengan backend lokal, jalankan Django di port `8001` dengan `PRODUCTION=False`, `SECRET_KEY` lokal, dan `FRONTEND_ORIGINS=http://localhost:8080`. Jalankan migrasi sebelum menjalankan server. Dari repo mobile, jalankan `flutter run -d chrome --web-hostname localhost --web-port 8080 --dart-define=BASE_URL=http://localhost:8001`. Pakai hostname `localhost` untuk kedua origin supaya browser dapat mengirim cookie sesi saat menguji operasi tulis.
+Untuk mencoba Flutter Web dengan backend lokal, jalankan Django di port `8001` dengan `PRODUCTION=False`, `SECRET_KEY` lokal, dan `FRONTEND_ORIGINS=http://localhost:8080`. Jalankan migrasi sebelum menjalankan server. Dari repo mobile, jalankan `flutter run -d chrome --web-hostname localhost --web-port 8080 --dart-define=API_BASE_URL=http://localhost:8001`. Pakai hostname `localhost` untuk kedua origin supaya browser dapat mengirim cookie sesi saat menguji operasi tulis.
