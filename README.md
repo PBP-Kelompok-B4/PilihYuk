@@ -185,6 +185,8 @@ Pada 29 sampai 31 Oktober saya juga meminta AI menyunting sebagian modul anggota
 
 Secara keseluruhan AI sangat membantu untuk backend, tes, dan dokumentasi. Klaim yang belum diuji dan tampilan sering salah atau kurang, jadi keduanya tetap saya periksa sendiri. Deployment di PWS, PostgreSQL, proxy, dan tampilan di ponsel sungguhan tidak bisa dicek AI, dan saya catat sebagai butir terbuka. Rekaman sesi tersedia kalau diminta.
 
+Untuk Proyek Akhir Semester (aplikasi mobile), saya juga memakai Claude Code (model Claude Sonnet 5.5) di repo ini untuk endpoint Django REST Framework yang dipakai aplikasi: API auth (`login/`, `register/`, `logout/`, `me/`, `password-reset/`), API profil dan ganti password (`profile/`, `password/`), API shelf dan perbaikan nama "Tidak diketahui" di tabel pembanding, beserta tesnya dan tes browser Selenium dan Playwright. Aturan tetap sama: AI tidak menjalankan Git tanpa saya minta, tanpa baris Co-Authored-By, dan tidak mendorong ke `main` sendiri. Kesalahan yang saya temukan: API `me/` mengirim nama palsu "Pengguna" untuk akun tanpa nama tampilan, dan tes browser shelf gagal bila dijalankan bersama tes Playwright karena menunggu elemen yang sudah diganti, sehingga keduanya diperbaiki. Detail pekerjaan mobile ada di README repo `PilihYuk-Mobile`.
+
 ### Rafael Arlen Wijanarko
 
 Untuk modul Rekomendasi Komunitas, saya pakai GPT 6.2 Sol untuk membantu mengerjakan API Django dan halaman Flutter. AI membantu menambahkan fitur cari, urutkan, dan kelola rekomendasi, serta fitur voting yang memungkinkan pengguna mengganti atau menarik suara. Versi mobile tetap mengikuti aturan di web. Produk pengganti harus satu kategori, dan pengguna tidak bisa vote rekomendasinya sendiri.
