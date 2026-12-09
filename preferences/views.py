@@ -50,16 +50,23 @@ def preference_save(request):
     form = draft_form(request)
     if not form.is_valid():
         return JsonResponse({"ok": False, "message": "Periksa kembali preferensi.", "errors": form.errors}, status=400)
-    with transaction.atomic():
-        get_user_model().objects.select_for_update().get(pk=request.user.pk)
-        for row in form.cleaned_data["preferences"]:
-            if row["active"]:
-                Preference.objects.update_or_create(user=request.user, nutrient=row["nutrient"],
-                    defaults={"direction": row["direction"], "weight": row["weight"]})
-            else:
-                Preference.objects.filter(user=request.user, nutrient=row["nutrient"]).delete()
+    items = save_preference_draft(request.user, form.cleaned_data["preferences"])
     return JsonResponse({"ok": True, "message": "Preferensi disimpan.",
-                         "items": [preference_item(item) for item in Preference.objects.filter(user=request.user)]})
+                         "items": [preference_item(item) for item in items]})
+
+
+@transaction.atomic
+def save_preference_draft(user, rows):
+    get_user_model().objects.select_for_update().get(pk=user.pk)
+    for row in rows:
+        if row["active"]:
+            Preference.objects.update_or_create(
+                user=user, nutrient=row["nutrient"],
+                defaults={"direction": row["direction"], "weight": row["weight"]},
+            )
+        else:
+            Preference.objects.filter(user=user, nutrient=row["nutrient"]).delete()
+    return list(Preference.objects.filter(user=user).order_by("pk"))
 
 
 @login_required
@@ -178,7 +185,7 @@ def single_preview_data(nutrient, direction):
 
 
 def decision_item(item, user):
-    product = Product.objects.filter(pk=item.product_id, is_active=True).first()
+    product = item.product if item.product and item.product.is_active else None
     shelf = item.shelf if item.shelf and (not item.shelf.is_private or item.shelf.owner_id == user.pk) else None
     return {"id": item.pk, "product_id": item.product_id,
             "product_name": product.product_name if product else "Tidak diketahui",
@@ -192,7 +199,7 @@ def decision_item(item, user):
 
 
 def filtered_decisions(request):
-    queryset = Decision.objects.filter(user=request.user).select_related("shelf").order_by("-created_at", "-pk")
+    queryset = Decision.objects.filter(user=request.user).select_related("product", "shelf").order_by("-created_at", "-pk")
     filters = DecisionFilterForm(request.GET, user=request.user)
     filters.is_valid()
     data = filters.cleaned_data
@@ -216,9 +223,7 @@ def filtered_decisions(request):
 def decision_context(request, form=None):
     queryset, filters, notices = filtered_decisions(request)
     history = Decision.objects.filter(user=request.user)
-    visible_shelves = Q(shelf__owner=request.user) | Q(shelf__is_private=False)
-    summary = history.aggregate(total=Count("pk"), shelves=Count("shelf_id", distinct=True, filter=visible_shelves),
-                                products=Count("product_id", distinct=True))
+    summary = decision_summary(history, request.user)
     page = Paginator(queryset, 10).get_page(request.GET.get("page"))
     rows = [{"item": decision_item(item, request.user), "created_at": item.created_at} for item in page]
     params = request.GET.copy()
@@ -242,6 +247,15 @@ def decision_context(request, form=None):
             "has_history": bool(summary["total"]), "has_filters": has_filters, **links}
 
 
+def decision_summary(history, user):
+    visible_shelves = Q(shelf__owner=user) | Q(shelf__is_private=False)
+    return history.aggregate(
+        total=Count("pk"),
+        shelves=Count("shelf_id", distinct=True, filter=visible_shelves),
+        products=Count("product_id", distinct=True),
+    )
+
+
 def csv_text(value):
     text = str(value) if value is not None else ""
     if text.lstrip(" \t\r\n\ufeff").startswith(("=", "+", "-", "@")) or text.startswith(("\t", "\r", "\n")):
@@ -255,14 +269,18 @@ def decision_export(request):
     queryset, _, _ = filtered_decisions(request)
     response = HttpResponse(content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = 'attachment; filename="riwayat-keputusan.csv"'
-    response.write("\ufeff")
-    writer = csv.writer(response)
+    write_decision_csv(response, queryset, request.user)
+    return response
+
+
+def write_decision_csv(output, queryset, user):
+    output.write("\ufeff")
+    writer = csv.writer(output)
     columns = ("id", "created_at", "product_name", "shelf_name", "note", "compared_product_count")
     writer.writerow(columns)
     for item in queryset.iterator():
-        serialized = decision_item(item, request.user)
+        serialized = decision_item(item, user)
         writer.writerow([csv_text(serialized[key]) for key in columns])
-    return response
 
 
 @login_required
