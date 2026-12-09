@@ -9,8 +9,10 @@
             <p class="mt-1 break-words text-sm text-muted">{{ product.brand|default:'Merek belum tersedia' }}{% if product.quantity %} · {{ product.quantity }}{% endif %}</p>
             <p class="mt-2 text-sm">{{ product.category|default:'Kategori belum tersedia' }}</p>
             <div class="mt-4 flex flex-wrap gap-2">
-                <span class="chip bg-surface">Nutri-Score: {{ product.nutrition_grade }}</span>
-                <span class="chip bg-surface">Green-Score: {{ product.environmental_grade }}</span>
+                {% if product.nutrition_grade == 'a' or product.nutrition_grade == 'b' or product.nutrition_grade == 'c' or product.nutrition_grade == 'd' or product.nutrition_grade == 'e' %}
+                <span class="chip bg-surface">Nutri-Score <span class="flex h-6 w-6 items-center justify-center rounded-md font-bold text-white bg-nutri-{{ product.nutrition_grade }}">{{ product.nutrition_grade|upper }}</span></span>
+                {% else %}<span class="chip bg-surface">Nutri-Score: Tidak diketahui</span>{% endif %}
+                <span class="chip bg-surface">Green-Score: {% if product.environmental_grade == 'unknown' or product.environmental_grade == 'not-applicable' or not product.environmental_grade %}Tidak diketahui{% else %}{{ product.environmental_grade|upper }}{% endif %}</span>
                 {% if product.halal_labeled %}<span class="chip bg-mint">Berlabel halal</span>{% endif %}
             </div>
         </article>
@@ -23,6 +25,6 @@
     </div>
 <nav aria-label="Halaman" class="catalog-pagination mt-6 flex flex-wrap items-center justify-center gap-2">
 {% if page_obj.has_previous %}<a data-page class="nav-chip" href="?{{ query }}&page={{ page_obj.previous_page_number }}">Sebelumnya</a>{% endif %}
-<span class="nav-chip catalog-page-number" aria-current="page">Halaman {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+{% for number in page_obj.paginator.page_range %}{% if number == page_obj.number %}<span class="nav-chip catalog-page-number" aria-current="page">{{ number }}</span>{% elif number <= 2 or number > page_obj.paginator.num_pages|add:"-2" or number >= page_obj.number|add:"-1" and number <= page_obj.number|add:"1" %}<a data-page class="nav-chip" href="?{{ query }}&page={{ number }}">{{ number }}</a>{% endif %}{% endfor %}<span class="w-full text-center text-xs text-muted">Halaman {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
 {% if page_obj.has_next %}<a data-page class="nav-chip" href="?{{ query }}&page={{ page_obj.next_page_number }}">Berikutnya</a>{% endif %}
 </nav>

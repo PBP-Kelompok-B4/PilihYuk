@@ -74,7 +74,7 @@ class RegisterForm(Styled, BaseUserCreationForm):
 
 class LoginForm(Styled, AuthenticationForm):
     username = forms.CharField(label="Email atau username", max_length=150)
-    remember = forms.BooleanField(label="Ingat saya selama 30 hari", required=False)
+    remember = forms.BooleanField(label="Ingat saya selama 30 hari", required=False, initial=True)
     icons = {"username": "user", "password": "lock"}
     error_messages = {
         **AuthenticationForm.error_messages,
