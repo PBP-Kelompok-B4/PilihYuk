@@ -144,7 +144,7 @@ Belum ada verifikasi email, pendaftaran belum dibatasi, dan `SECURE_SSL_REDIRECT
 - CRUD: buat rekomendasi X diganti Y beserta alasan; daftar dan detail; sunting alasan; tarik rekomendasi sendiri.
 - Filter database: daftar bisa dicari menurut nama produk dan diurutkan (terbaru atau skor tertinggi), berpaginasi 10 per halaman. Kandidat pengganti disaring menurut kategori yang sama.
 - Khusus login: nama pembuat, hak memberi suara, sunting, dan tarik.
-- AJAX: tombol setuju dan tidak setuju.
+- AJAX: tombol setuju, netral, dan tidak setuju.
 - Catatan: rekomendasi berarah (X ke Y tidak otomatis berlaku sebaliknya). Satu pengguna punya satu suara per rekomendasi, bisa diubah atau ditarik, dan pembuat tidak bisa memilih rekomendasinya sendiri.
 
 ### 4. Antrean Data (Muhammad Rayyan Basalamah) · `/antrean/`, `/moderasi/`
@@ -186,6 +186,7 @@ Secara keseluruhan AI sangat membantu untuk backend, tes, dan dokumentasi. Klaim
 
 ### Rafael Arlen Wijanarko
 
+Untuk modul Rekomendasi Komunitas, saya pakai GPT 6.2 Sol untuk membantu mengerjakan API Django dan halaman Flutter. AI membantu menambahkan fitur cari, urutkan, dan kelola rekomendasi, serta fitur voting yang memungkinkan pengguna mengganti atau menarik suara. Versi mobile tetap mengikuti aturan di web. Produk pengganti harus satu kategori, dan pengguna tidak bisa vote rekomendasinya sendiri.
 
 ### Muhammad Rayyan Basalamah
 
