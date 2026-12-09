@@ -74,6 +74,7 @@ class ShelfEndToEndTests(StaticLiveServerTestCase):
         return [row.text.split("\n")[0] for row in rows]
 
     def test_owner_builds_compares_reorders_and_duplicates_a_shelf(self):
+        from selenium.common.exceptions import StaleElementReferenceException
         from selenium.webdriver.support.ui import WebDriverWait
 
         self.open("/daftar/")
@@ -97,7 +98,9 @@ class ShelfEndToEndTests(StaticLiveServerTestCase):
 
         self.assertEqual(self.item_names(), ["Mie Goreng Satu", "Mie Kuah Dua"])
         self.click(self.browser.find_element("css selector", "[aria-label='Turunkan Mie Goreng Satu']"))
-        WebDriverWait(self.browser, 10).until(lambda b: self.item_names() == ["Mie Kuah Dua", "Mie Goreng Satu"])
+        WebDriverWait(self.browser, 10, ignored_exceptions=(StaleElementReferenceException,)).until(
+            lambda b: self.item_names() == ["Mie Kuah Dua", "Mie Goreng Satu"]
+        )
 
         self.open(f"/shelf/{shelf.pk}/")
         for box in self.browser.find_elements("css selector", "input[name='banding']"):

@@ -93,7 +93,7 @@ python manage.py test
 
 Aplikasi Flutter bisa dicoba terhadap server lokal ini dari Chrome: di repo mobile jalankan `flutter run -d chrome --web-hostname localhost --web-port 8080 --dart-define=API_BASE_URL=http://localhost:8000`. Server lokal menerima permintaan browser dari `http://localhost:8080` saja (atur origin lain lewat `FRONTEND_ORIGINS`).
 
-Tes browser (end-to-end) di `preferences` dan `shelves/tests_e2e.py` hanya berjalan dengan `PILIHYUK_BROWSER_TESTS=1` dan Chrome. Tes shelf memakai Selenium dan menguji daftar, masuk, membuat shelf, menambah dan mengurutkan produk, membandingkan, menduplikat, serta menyimpan shelf orang lain.
+Tes browser (end-to-end) di `preferences` dan `shelves/tests_e2e.py` hanya berjalan dengan `PILIHYUK_BROWSER_TESTS=1` dan Chrome. Tes `preferences` memakai paket Python `playwright` (`pip install playwright`), tes shelf memakai Selenium dan menguji daftar, masuk, membuat shelf, menambah dan mengurutkan produk, membandingkan, menduplikat, serta menyimpan shelf orang lain.
 
 Hasil terakhir (8 Desember): `check` bersih, 673 tes lulus (9 tes browser dilewati tanpa opt-in), cakupan baris 97% menurut `coverage report` (berkas tes ikut dihitung). Tes Modul 1 ada di `tests.py` dan paket `test_suites/`, sedangkan mapping dan manifes seed OFF ada di paket `seed/`.
 
