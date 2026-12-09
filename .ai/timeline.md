@@ -5,7 +5,7 @@
 Aplikasi Flutter ada di repo terpisah `PBP-Kelompok-B4/PilihYuk-Mobile`. API Django REST Framework (DRF) ditulis di repo ini.
 
 - Checkpoint 1: Jumat, 20 November 2026, 23.59 WIB. Endpoint tiap modul sudah jalan di PWS, dan halaman tiap modul bisa dibuka dari drawer.
-- Tenggat akhir: Rabu, 9 Desember 2026, 23.59 WIB, tanpa perpanjangan. APK di GitHub Release dan Bitrise.
+- Tenggat akhir: Rabu, 9 Desember 2026, 23.59 WIB, tanpa perpanjangan. APK di GitHub Release. Asdos (9 Desember malam) menjawab bahwa APK cukup dibuat dengan GitHub Actions, dan APK harus dipastikan bisa diunduh dan dipakai di ponsel sungguhan.
 - Status 30 November: `dev` sudah digabung ke `main` dan PWS sudah melayani API auth, preferensi, antrean data, dan shelf. API produk dan rekomendasi belum di-push. Di repo mobile, `dev` berisi modul Shelf dan Antrean Data yang lengkap, ikon logo timbangan, dan `bitrise.yml`. APK uji `v1.0.0-beta` sudah ada di GitHub Releases.
 - Status 9 Desember larut malam: API auth bertambah `profile/` (GET dan PATCH untuk nama dan email) dan `password/` (POST ganti password), dipakai halaman Akun di mobile. `auth/me/` tidak lagi mengirim nama palsu "Pengguna".
 - Status 9 Desember malam: API preferensi Jonathan sudah di `main` web (PR #31 dan #32), 679 tes lulus, dan 8 tes browser lulus. Mobile `v1.0.0` dirilis dari `main` (PR #9).
