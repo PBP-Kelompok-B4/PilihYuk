@@ -1,12 +1,13 @@
-from django.contrib.auth import login as auth_login, logout as auth_logout
+from django.contrib.auth import login as auth_login, logout as auth_logout, update_session_auth_hash
 from django.core.cache import cache
 from django.db import IntegrityError
 from rest_framework import status
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from accounts.forms import LoginForm, RegisterForm, StyledPasswordResetForm
+from accounts.forms import LoginForm, ProfileForm, RegisterForm, StyledPasswordChangeForm, StyledPasswordResetForm
 from accounts.views import REMEMBER_SECONDS
 
 RESET_LIMIT = 3  # reset mails per email address per minute
@@ -40,7 +41,7 @@ def throttled():
 
 def user_data(user):
     # Username adalah email, jadi tidak pernah dikirim balik.
-    return {"display_name": user.first_name or "Pengguna", "is_staff": user.is_staff}
+    return {"display_name": user.first_name, "is_staff": user.is_staff}
 
 
 @api_view(["GET"])
@@ -111,3 +112,35 @@ def register(request):
 def logout(request):
     auth_logout(request._request)
     return Response({"status": True, "message": "Berhasil keluar."})
+
+
+@api_view(["GET", "PATCH"])
+@authentication_classes([SessionAuthentication])
+@permission_classes([IsAuthenticated])
+def profile(request):
+    user = request.user
+    if request.method == "PATCH":
+        data = {"display_name": user.first_name, "email": user.email, **request.data}
+        form = ProfileForm(data, user=user)
+        if not form.is_valid():
+            return Response({"status": False, "errors": form.errors}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            form.save()
+        except IntegrityError:
+            form.add_error("email", "Email ini sudah dipakai akun lain.")
+            return Response({"status": False, "errors": form.errors}, status=status.HTTP_400_BAD_REQUEST)
+    # Hanya pemilik akun yang melihat emailnya sendiri, untuk mengisi formulir ubah data.
+    response = Response({"status": True, "display_name": user.first_name, "email": user.email, "is_staff": user.is_staff})
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@api_view(["POST"])
+@authentication_classes([SessionAuthentication])
+@permission_classes([IsAuthenticated])
+def password_change(request):
+    form = StyledPasswordChangeForm(request.user, request.data)
+    if not form.is_valid():
+        return Response({"status": False, "errors": form.errors}, status=status.HTTP_400_BAD_REQUEST)
+    update_session_auth_hash(request._request, form.save())
+    return Response({"status": True, "message": "Password diganti."})

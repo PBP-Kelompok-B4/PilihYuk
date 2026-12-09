@@ -101,3 +101,42 @@ class AuthApiRememberAndResetTests(APITestCase):
         limited = self.client.post(url, {"email": "bad"}, REMOTE_ADDR="10.0.0.9")
         self.assertEqual(limited.status_code, 429)
         self.assertNotEqual(self.client.post(url, {"email": "bad"}, REMOTE_ADDR="10.0.0.10").status_code, 429)
+
+
+class ProfileApiTests(APITestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("a@example.com", "a@example.com", "Rahasia123", first_name="Ani")
+        self.client.force_login(self.user)
+
+    def test_guest_is_refused(self):
+        self.client.logout()
+        self.assertIn(self.client.get("/api/v1/auth/profile/").status_code, (401, 403))
+
+    def test_get_returns_own_data(self):
+        data = self.client.get("/api/v1/auth/profile/").json()
+        self.assertEqual((data["display_name"], data["email"]), ("Ani", "a@example.com"))
+
+    def test_patch_name_keeps_email_and_changing_email_needs_password(self):
+        r = self.client.patch("/api/v1/auth/profile/", {"display_name": "Ani B"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.first_name, self.user.email), ("Ani B", "a@example.com"))
+        r = self.client.patch("/api/v1/auth/profile/", {"email": "b@example.com"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("current_password", r.json()["errors"])
+        r = self.client.patch("/api/v1/auth/profile/", {"email": "b@example.com", "current_password": "Rahasia123"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "b@example.com")
+
+    def test_password_change_keeps_the_session(self):
+        bad = self.client.post("/api/v1/auth/password/", {"old_password": "x", "new_password1": "Baru12345", "new_password2": "Baru12345"}, format="json")
+        self.assertEqual(bad.status_code, 400)
+        ok = self.client.post("/api/v1/auth/password/", {"old_password": "Rahasia123", "new_password1": "Baru12345", "new_password2": "Baru12345"}, format="json")
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/auth/profile/").status_code, 200)
+
+    def test_me_has_no_fake_name(self):
+        self.user.first_name = ""
+        self.user.save()
+        self.assertEqual(self.client.get("/api/v1/auth/me/").json()["display_name"], "")
