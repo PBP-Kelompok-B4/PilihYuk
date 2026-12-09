@@ -435,6 +435,9 @@ class CorrectionLinkTests(TestCase):
         self.assertContains(response, f'href="{submit_a}"')
         self.assertNotContains(response, f'href="{reverse("data_correction:submit", args=[b.pk])}"')
         self.assertNotContains(response, f'href="{submit_a}?field=proteins_100g"')
+        self.assertContains(response, "Tidak berlaku")
+        self.assertNotContains(response, ">unknown<")
+        self.assertNotContains(response, ">not-applicable<")
 
 
 class ShelfDuplicateExportViewTests(TestCase):
