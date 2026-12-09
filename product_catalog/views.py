@@ -1,3 +1,4 @@
+import logging
 from urllib.parse import quote
 
 import requests
@@ -18,6 +19,8 @@ from .models import Product, ProductView
 from .responses import catalog_login_required, error_response, json_error, serialize_product, wants_json
 from .seed.off_mapping import product_fields, tag_name
 from . import open_food_facts as off
+
+logger = logging.getLogger(__name__)
 from .seed.name_eligibility import screen_name
 from .seed.seed_exclusions import load_seed_exclusions
 
@@ -95,13 +98,17 @@ def product_lookup(request):
                             return lookup_result(request, product, created=created)
             except requests.HTTPError as exc:
                 remote_status = exc.response.status_code if exc.response is not None else None
+                logger.warning("OFF lookup answered %s", remote_status, exc_info=True)
                 status = 503 if remote_status == 429 or (remote_status and remote_status >= 500) else 502
                 error = "Open Food Facts tidak dapat melayani permintaan. Coba lagi nanti atau tambah manual."
             except requests.RequestException:
+                logger.warning("OFF lookup could not reach Open Food Facts", exc_info=True)
                 error, status = "Tidak dapat menghubungi Open Food Facts. Coba lagi nanti atau tambah manual.", 503
             except (ValueError, ValidationError):
+                logger.warning("OFF lookup returned data that was rejected", exc_info=True)
                 error, status = "Data Open Food Facts tidak valid dan tidak disimpan. Anda dapat menambah produk secara manual.", 502
             except DatabaseError:
+                logger.error("OFF lookup could not be saved", exc_info=True)
                 error, status = "Penyimpanan sementara tidak tersedia. Lookup dihentikan; coba lagi nanti.", 503
     if wants_json(request):
         ids = {400: "invalid_barcode", 404: "product_not_found", 422: "not_indonesian",
