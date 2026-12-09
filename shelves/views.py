@@ -72,14 +72,11 @@ def json_errors(form):
 
 def public_shelves(request):
     query = request.GET.get("q", "").strip()
-    context = request.GET.get("konteks", "").strip()
     sort = SHELF_SORTS.get(request.GET.get("urutan"), SHELF_SORTS["terbaru"])
     shelves = shelves_with_counts().filter(is_private=False).order_by(sort, "-updated_at", "-pk")
     if query:
         shelves = shelves.filter(Q(name__icontains=query) | Q(store_context__icontains=query)
                                  | Q(description__icontains=query))
-    if context:
-        shelves = shelves.filter(store_context__icontains=context)
     return query, shelves
 
 
@@ -115,12 +112,11 @@ def shelf_list(request):
     if wants_json(request):
         return JsonResponse({"results": [serialize_shelf(s) for s in page], "page": page.number,
                              "num_pages": page.paginator.num_pages, "count": page.paginator.count})
-    context = request.GET.get("konteks", "")
     return render(request, "shelves/list.html", {
-        "page": page, "query": query, "context": context, "sort": request.GET.get("urutan") or "terbaru",
+        "page": page, "query": query, "sort": request.GET.get("urutan") or "terbaru",
         "sorts": [("terbaru", "Terbaru diperbarui"), ("populer", "Populer"), ("produk", "Paling banyak produk")],
-        "contexts": ["Minimarket", "Kantor", "Dapur"], "saved_ids": saved_ids(request, page),
-        "top": None if query or context else top_shelf(),
+        "saved_ids": saved_ids(request, page),
+        "top": None if query else top_shelf(),
     })
 
 
