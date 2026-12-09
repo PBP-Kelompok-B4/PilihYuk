@@ -15,6 +15,7 @@ A Flutter app in `PBP-Kelompok-B4/PilihYuk-Mobile` reads and writes this site's 
 - `dev` was merged into `main` on 30 November and PWS serves `/api/v1/` (`/api/v1/shelves/` answers 200). Each later merge of `dev` into `main` redeploys. If a deploy is cancelled, read its log in the Actions tab.
 - Mobile: APK `v1.0.0` (from mobile `main`) is on GitHub Releases, built by Bitrise from the repo's `bitrise.yml`. Details in the mobile repo's `.private/HANDOFF.md`.
 - 9 December (submission): web `main` = `dev` = `shelves` = `e5e6efd` after teammates' README disclosure commits. Mobile `main` = `9dda0c6`, release `v1.0.2` is the one submitted.
+- 9 December (v1.0.3): mobile release `v1.0.3` was built by GitHub Actions and is the latest. Mobile `main` = `e3fec73`.
 - 9 December (CI): the mobile repo now builds its APK with GitHub Actions (`.github/workflows/build.yml`) instead of Bitrise.
 - 9 December (final): mobile release `v1.0.2` is the latest and works on a phone. Web `main` = `dev` = `shelves` = `eb6e54d`. The README AI disclosure for Ahmad Rizki Daffaa now also covers the PAS work.
 - 9 December (late night): `accounts/api_views.py` has `GET`/`PATCH auth/profile/` (display name, email, `current_password` required to change email) and `POST auth/password/` (keeps the session), both on `SessionAuthentication` with CSRF. `me/` and login return an empty `display_name` instead of "Pengguna" when `first_name` is empty. Only the owner's own profile endpoint returns an email, now with `username`. 54 accounts tests pass. The README links the promo video directly.
