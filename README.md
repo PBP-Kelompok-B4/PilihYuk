@@ -6,7 +6,7 @@ Proyek Tengah Semester, Pemrograman Berbasis Platform (CSGE602022), Fakultas Ilm
 
 - Deployment PWS: https://ahmad-rizki53-pilihyuk.pws.cs.ui.ac.id/
 - Desain Figma: https://www.figma.com/design/6CwhelVNc1lJ9XWB4OnYlc/Wireframe?m=auto&t=CVl65mv1cAQ71x4E-6
-- Video promosi: https://drive.google.com/drive/folders/1gwyBVN3z0AqcOBLbLxTmlBsepiTXBUS3?usp=drive_link
+- Video promosi: https://drive.google.com/file/d/16_UGPnkcrFdcG_KN7Bufe8031UHLZgWn/view
 - ERD: https://drive.google.com/file/d/1ifEXnbhhhzuR_gfXwdXOaAetRQwDuM4c/view?usp=sharing
 - Aplikasi mobile (Proyek Akhir Semester): https://github.com/PBP-Kelompok-B4/PilihYuk-Mobile. Aplikasi membaca dan menulis data situs ini lewat Django REST Framework di `/api/v1/` (`api_urls.py` di tiap app).
 - Dokumen kerja tim: folder [`.ai/`](.ai/README.md)
