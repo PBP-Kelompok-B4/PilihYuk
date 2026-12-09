@@ -29,7 +29,11 @@ def endpoint(view, methods):
     def dispatch(request, **kwargs):
         # Domain views enforce ownership and accept form-encoded POST fields.
         result = view(request._request, **kwargs)
-        response = Response(json.loads(result.content), status=result.status_code)
+        try:
+            response = Response(json.loads(result.content), status=result.status_code)
+        except ValueError:
+            response = Response({"error": {"id": "invalid_response", "message": "Respons server tidak valid."}},
+                                status=502)
         if "Retry-After" in result:
             response["Retry-After"] = result["Retry-After"]
         response["Cache-Control"] = "private, no-store"

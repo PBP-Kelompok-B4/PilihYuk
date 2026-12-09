@@ -44,3 +44,15 @@ class MobileCatalogApiTests(TestCase):
         csrf = {"csrfmiddlewaretoken": client.get(root + "csrf/").json()["token"]}
         self.assertTrue(client.post(detail + "delete/", csrf).json()["deleted"])
         self.assertFalse(Product.objects.get(pk=created.json()["id"]).is_active)
+
+    def test_detail_hides_recommendations_to_inactive_products(self):
+        from django.contrib.auth import get_user_model
+        from recommendations.models import Recommendation
+        author = get_user_model().objects.create_user(username="author")
+        active = Product.objects.create(product_name="Aktif", source="manual")
+        gone = Product.objects.create(product_name="Nonaktif", source="manual", is_active=False)
+        for replacement in (active, gone):
+            Recommendation.objects.create(source_product=self.product, replacement_product=replacement,
+                                          author=author, reason="Lebih baik")
+        shown = self.client.get(f"/api/v1/products/{self.product.pk}/").json()["recommendations"]
+        self.assertEqual([item["replacement_product"]["product_name"] for item in shown], ["Aktif"])
