@@ -20,7 +20,22 @@
         <img src="{% static 'img/search.svg' %}" alt="">
         <label for="shelf-q" class="sr-only">Cari shelf</label>
         <input id="shelf-q" type="search" name="q" value="{{ query }}" placeholder="Cari shelf atau konteks…" class="w-full bg-transparent text-sm placeholder:text-muted focus:outline-none">
+        <input type="hidden" name="urutan" value="{{ sort }}">{% if context %}<input type="hidden" name="konteks" value="{{ context }}">{% endif %}
     </form>
+
+    <nav aria-label="Urutan dan konteks" class="mt-4 flex flex-wrap items-center gap-2 text-sm">
+        <span class="text-muted">Urutkan:</span>
+        {% for key, label in sorts %}<a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}{% if context %}konteks={{ context|urlencode }}&amp;{% endif %}urutan={{ key }}" class="nav-chip"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+        <span class="ml-2 text-muted">Konteks:</span>
+        {% for name in contexts %}<a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}urutan={{ sort }}{% if context != name %}&amp;konteks={{ name|urlencode }}{% endif %}" class="nav-chip"{% if context == name %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}
+    </nav>
+
+    {% if top and page.number == 1 %}
+    <section class="mt-6" aria-labelledby="top-title">
+        <p id="top-title" class="text-xs font-semibold uppercase tracking-wide text-brand">Shelf paling banyak disimpan</p>
+        <div class="mt-2 max-w-md">{% include "shelves/_card.html" with shelf=top %}</div>
+    </section>
+    {% endif %}
 
     <p class="mt-6 text-sm text-muted">{{ page.paginator.count }} shelf publik{% if query %} untuk "{{ query }}"{% endif %}</p>
     {% if page.object_list %}
@@ -32,6 +47,7 @@
     <div class="card mt-3 text-center">
         <p class="font-bold">Belum ada shelf yang cocok.</p>
         <p class="mt-1 text-sm text-muted">Coba kata lain, atau buat shelf pertamamu.</p>
+        {% if query or context %}<a href="{% url 'shelves:list' %}" class="btn-white btn-small mt-3 inline-flex">Hapus pencarian</a>{% endif %}
     </div>
     {% endif %}
 </main>

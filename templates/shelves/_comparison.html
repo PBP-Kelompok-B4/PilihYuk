@@ -7,7 +7,10 @@
     {% else %}
     <span>Atur preferensi nutrisi agar baris yang kamu prioritaskan tampil paling atas.</span>
     {% endif %}
-    <a href="{% url 'preferences:preference_list' %}" class="ml-auto font-semibold text-brand hover:underline">Kelola preferensi</a>
+    <a href="?{% for p in compared %}banding={{ p.pk }}&amp;{% endfor %}preferensi={{ preferences_off|yesno:'1,0' }}" role="switch" aria-checked="{{ preferences_off|yesno:'false,true' }}"
+       class="ml-auto inline-flex items-center gap-2 font-semibold">Terapkan preferensi
+        <span class="relative inline-block h-5 w-9 rounded-full {{ preferences_off|yesno:'bg-line,bg-brand' }}"><span class="absolute top-0.5 h-4 w-4 rounded-full bg-white {{ preferences_off|yesno:'left-0.5,right-0.5' }}"></span></span></a>
+    <a href="{% url 'preferences:preference_list' %}" class="font-semibold text-brand hover:underline">Kelola preferensi</a>
 </div>
 {% endif %}
 <p class="mb-2 text-xs text-muted sm:hidden">Geser tabel ke samping untuk melihat produk lain.</p>
@@ -91,3 +94,9 @@
         <li>"Estimasi" berarti skor lingkungan dihitung PilihYuk, bukan nilai resmi, dan tidak ikut diperingkat.</li>
     </ul>
 </div>
+{% if needs_data %}
+<div class="mt-4 flex flex-col gap-3 rounded-2xl bg-[#fdf3dc] px-4 py-3 text-sm text-[#8a5a00] sm:flex-row sm:items-center sm:justify-between">
+    <p>Sebagian produk di tabel ini belum punya data lengkap. Bantu lengkapi supaya semua produk bisa dibandingkan setara.</p>
+    <a href="{% url 'data_correction:contribution_queue' %}" class="shrink-0 font-semibold text-brand hover:underline">Buka Antrean Data →</a>
+</div>
+{% endif %}

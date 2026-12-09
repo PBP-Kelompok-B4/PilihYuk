@@ -24,8 +24,9 @@
             </div>
         {% endif %}
 
-        <dl class="mt-8 grid gap-4 border-t border-line pt-5 text-center sm:grid-cols-3">
+        <dl class="mt-8 grid gap-4 border-t border-line pt-5 text-center sm:grid-cols-4">
             <div><dt class="text-sm text-muted">Setuju</dt><dd class="mt-1 text-xl font-bold text-brand" data-agree-count>{{ recommendation.agree_count }}</dd></div>
+            <div><dt class="text-sm text-muted">Netral</dt><dd class="mt-1 text-xl font-bold" data-neutral-count>{{ recommendation.neutral_count }}</dd></div>
             <div><dt class="text-sm text-muted">Tidak setuju</dt><dd class="mt-1 text-xl font-bold" data-disagree-count>{{ recommendation.disagree_count }}</dd></div>
             <div><dt class="text-sm text-muted">Skor bersih</dt><dd class="mt-1 text-xl font-bold" data-score>{{ recommendation.score }}</dd></div>
         </dl>
@@ -37,6 +38,7 @@
             <form class="mt-3 flex flex-wrap items-center gap-3" method="post" action="{% url 'recommendations:vote' recommendation.pk %}" data-vote-form data-current-vote="{{ user_vote|default_if_none:'' }}">
                 {% csrf_token %}
                 <button class="btn-secondary aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-white aria-pressed:before:content-['✓']" type="submit" name="value" value="1" aria-pressed="{% if user_vote == 1 %}true{% else %}false{% endif %}" data-vote-button>Setuju</button>
+                <button class="btn-secondary aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white aria-pressed:before:content-['✓']" type="submit" name="value" value="0" aria-pressed="{% if user_vote == 0 %}true{% else %}false{% endif %}" data-vote-button>Netral</button>
                 <button class="btn-secondary aria-pressed:border-[#b42318] aria-pressed:bg-[#b42318] aria-pressed:text-white aria-pressed:before:content-['✓']" type="submit" name="value" value="-1" aria-pressed="{% if user_vote == -1 %}true{% else %}false{% endif %}" data-vote-button>Tidak setuju</button>
                 <span class="text-sm text-muted" role="status" data-vote-status></span>
             </form>

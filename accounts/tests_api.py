@@ -54,3 +54,25 @@ class AuthApiTests(APITestCase):
 
     def test_get_is_not_allowed(self):
         self.assertEqual(self.client.get(reverse("accounts_api:login")).status_code, 405)
+
+
+class AuthApiRememberAndResetTests(APITestCase):
+    def test_remember_follows_the_web_login(self):
+        make_user()
+        url = reverse("accounts_api:login")
+        self.client.post(url, {"username": "rani@email.com", "password": PASSWORD, "remember": "on"})
+        self.assertEqual(self.client.session.get_expiry_age(), 30 * 24 * 3600)
+        self.client.post(url, {"username": "rani@email.com", "password": PASSWORD})
+        self.assertTrue(self.client.session.get_expire_at_browser_close())
+
+    def test_password_reset_mails_only_real_accounts_with_one_answer(self):
+        from django.core import mail
+        make_user()
+        url = reverse("accounts_api:password_reset")
+        known = self.client.post(url, {"email": "rani@email.com"})
+        unknown = self.client.post(url, {"email": "siapa@email.com"})
+        self.assertEqual((known.status_code, unknown.status_code), (200, 200))
+        self.assertEqual(known.json(), unknown.json())
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("rani@email.com", mail.outbox[0].to)
+        self.assertEqual(self.client.post(url, {"email": "bukan-email"}).status_code, 400)

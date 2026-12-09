@@ -7,6 +7,7 @@ Proyek Tengah Semester, Pemrograman Berbasis Platform (CSGE602022), Fakultas Ilm
 - Deployment PWS: https://ahmad-rizki53-pilihyuk.pws.cs.ui.ac.id/
 - Desain Figma: https://www.figma.com/design/6CwhelVNc1lJ9XWB4OnYlc/Wireframe?m=auto&t=CVl65mv1cAQ71x4E-6
 - ERD: https://drive.google.com/file/d/1ifEXnbhhhzuR_gfXwdXOaAetRQwDuM4c/view?usp=sharing
+- Aplikasi mobile (Proyek Akhir Semester): https://github.com/PBP-Kelompok-B4/PilihYuk-Mobile. Aplikasi membaca dan menulis data situs ini lewat Django REST Framework di `/api/v1/` (`api_urls.py` di tiap app).
 - Dokumen kerja tim: folder [`.ai/`](.ai/README.md)
 
 ## Deskripsi
@@ -90,7 +91,11 @@ python manage.py runserver
 python manage.py test
 ```
 
-Hasil terakhir: `check` bersih, 525 tes lulus (7 tes browser di `preferences` dilewati tanpa Chrome), cakupan sekitar 93%. Tes Modul 1 ada di `tests.py` dan paket `test_suites/`, sedangkan mapping dan manifes seed OFF ada di paket `seed/`.
+Aplikasi Flutter bisa dicoba terhadap server lokal ini dari Chrome: di repo mobile jalankan `flutter run -d chrome --web-hostname localhost --web-port 8080 --dart-define=API_BASE_URL=http://localhost:8000`. Server lokal menerima permintaan browser dari `http://localhost:8080` saja (atur origin lain lewat `FRONTEND_ORIGINS`).
+
+Tes browser (end-to-end) di `preferences` dan `shelves/tests_e2e.py` hanya berjalan dengan `PILIHYUK_BROWSER_TESTS=1` dan Chrome. Tes shelf memakai Selenium dan menguji daftar, masuk, membuat shelf, menambah dan mengurutkan produk, membandingkan, menduplikat, serta menyimpan shelf orang lain.
+
+Hasil terakhir (8 Desember): `check` bersih, 673 tes lulus (9 tes browser dilewati tanpa opt-in), cakupan baris 97% menurut `coverage report` (berkas tes ikut dihitung). Tes Modul 1 ada di `tests.py` dan paket `test_suites/`, sedangkan mapping dan manifes seed OFF ada di paket `seed/`.
 
 ## Tampilan
 

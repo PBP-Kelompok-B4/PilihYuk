@@ -1,4 +1,5 @@
 from django import forms
+from django.db.models import Max
 
 from accounts.forms import Styled
 from product_catalog.models import Product
@@ -50,4 +51,6 @@ class ShelfItemForm(forms.Form):
         return super().clean()
 
     def save(self):
-        return ShelfItem.objects.create(shelf=self.shelf, product=self.cleaned_data["product"])
+        last = self.shelf.items.aggregate(last=Max("position"))["last"]
+        return ShelfItem.objects.create(shelf=self.shelf, product=self.cleaned_data["product"],
+                                        position=0 if last is None else last + 1)

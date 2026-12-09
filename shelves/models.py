@@ -25,10 +25,11 @@ class Shelf(models.Model):
 class ShelfItem(models.Model):
     shelf = models.ForeignKey(Shelf, on_delete=models.CASCADE, related_name="items")
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="shelf_items")
+    position = models.PositiveSmallIntegerField(default=0)
     added_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["added_at"]
+        ordering = ["position", "added_at"]
         constraints = [models.UniqueConstraint(fields=["shelf", "product"], name="unique_shelf_product")]
 
     def __str__(self):

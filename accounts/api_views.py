@@ -5,7 +5,8 @@ from rest_framework.decorators import api_view, authentication_classes, permissi
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from accounts.forms import LoginForm, RegisterForm
+from accounts.forms import LoginForm, RegisterForm, StyledPasswordResetForm
+from accounts.views import REMEMBER_SECONDS
 
 # Ketiga view memakai authentication_classes([]): tanpa sesi yang dikenali, DRF tidak memeriksa CSRF,
 # jadi pbp_django_auth (yang tidak mengirim token CSRF) bisa memanggilnya tanpa @csrf_exempt.
@@ -38,7 +39,22 @@ def login(request):
         return Response({"status": False, "message": message}, status=status.HTTP_401_UNAUTHORIZED)
     user = form.get_user()
     auth_login(request._request, user)
+    request._request.session.set_expiry(REMEMBER_SECONDS if form.cleaned_data["remember"] else 0)
     return Response({"status": True, "message": "Berhasil masuk.", **user_data(user)})
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def password_reset(request):
+    form = StyledPasswordResetForm(request.data)
+    if not form.is_valid():
+        return Response({"status": False, "errors": form.errors}, status=status.HTTP_400_BAD_REQUEST)
+    form.save(request=request._request, use_https=request.is_secure(),
+              email_template_name="accounts/password_reset_email.txt",
+              subject_template_name="accounts/password_reset_subject.txt")
+    # Same answer whether or not the email has an account, like the web page.
+    return Response({"status": True, "message": "Jika email terdaftar, tautan reset sudah dikirim."})
 
 
 @api_view(["POST"])

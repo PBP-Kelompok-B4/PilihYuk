@@ -59,7 +59,7 @@ python manage.py runserver localhost:8000
 ```
 
 In the mobile checkout, run `flutter run -d chrome --web-port=8080
---dart-define=BASE_URL=http://localhost:8000`. Use the same `localhost` host
+--dart-define=API_BASE_URL=http://localhost:8000`. Use the same `localhost` host
 for both servers so browser cookies are same-site during local HTTP testing.
 PWS still needs the product API deployment before production catalog testing.
 

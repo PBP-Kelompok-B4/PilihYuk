@@ -99,3 +99,77 @@ class ShelfWriteApiTests(APITestCase):
         self.assertEqual((mine["own"]["count"], mine["saved"]["results"][0]["id"]), (0, self.shelf.pk))
         self.assertEqual(self.client.delete(url).json()["saved"], False)
         self.assertEqual(self.client.put(reverse("shelves_api:save", args=[self.secret.pk])).status_code, 404)
+
+
+class ShelfSortAndOrderApiTests(APITestCase):
+    def setUp(self):
+        self.owner = make_user()
+        self.other = make_user(email="budi@email.com", name="Budi")
+        self.small = Shelf.objects.create(name="Kecil", owner=self.owner)
+        self.big = Shelf.objects.create(name="Besar", owner=self.owner)
+        self.products = [Product.objects.create(product_name=n, source="manual") for n in "ABC"]
+        for p in self.products:
+            self.client.force_login(self.owner)
+            self.client.post(reverse("shelves_api:item_add", args=[self.big.pk]), {"product": p.pk}, format="json")
+        self.small.save()
+        self.small.saves.create(user=self.other)
+
+    def names(self, urutan):
+        r = self.client.get(reverse("shelves_api:list"), {"urutan": urutan})
+        return [s["name"] for s in r.json()["results"]]
+
+    def test_sorts_by_newest_popular_and_product_count(self):
+        self.assertEqual(self.names("terbaru"), ["Kecil", "Besar"])
+        self.assertEqual(self.names("populer"), ["Kecil", "Besar"])
+        self.assertEqual(self.names("produk"), ["Besar", "Kecil"])
+        self.assertEqual(self.names("asal"), ["Kecil", "Besar"])
+
+    def test_new_products_go_last_and_owner_can_reorder(self):
+        url = reverse("shelves_api:item_order", args=[self.big.pk])
+        a, b, c = (p.pk for p in self.products)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.put(url, {"products": [c, a, b]}, format="json").status_code, 200)
+        detail = self.client.get(reverse("shelves_api:detail", args=[self.big.pk])).json()
+        self.assertEqual([p["id"] for p in detail["products"]], [c, a, b])
+        d = Product.objects.create(product_name="D", source="manual")
+        self.client.post(reverse("shelves_api:item_add", args=[self.big.pk]), {"product": d.pk}, format="json")
+        detail = self.client.get(reverse("shelves_api:detail", args=[self.big.pk])).json()
+        self.assertEqual([p["id"] for p in detail["products"]], [c, a, b, d.pk])
+
+    def test_reorder_rejects_partial_lists_and_other_users(self):
+        url = reverse("shelves_api:item_order", args=[self.big.pk])
+        a, b, c = (p.pk for p in self.products)
+        self.client.force_login(self.owner)
+        for body in ({"products": [a, b]}, {"products": [a, a, b]}, {"products": "abc"}, ["x"]):
+            self.assertEqual(self.client.put(url, body, format="json").status_code, 400, body)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.put(url, {"products": [a, b, c]}, format="json").status_code, 404)
+
+
+class ShelfImagesContextDuplicateApiTests(APITestCase):
+    def setUp(self):
+        self.owner = make_user()
+        self.other = make_user(email="budi@email.com", name="Budi")
+        self.shelf = Shelf.objects.create(name="Mie instan", store_context="Alfamart dekat kos", owner=self.owner)
+        Shelf.objects.create(name="Kopi", store_context="Kantor", owner=self.owner)
+        for i, image in enumerate(["a.jpg", "", "b.jpg", "c.jpg", "d.jpg"]):
+            ShelfItem.objects.create(shelf=self.shelf, position=i, product=Product.objects.create(
+                product_name=f"P{i}", source="manual", image_url=image and f"https://img/{image}"))
+        self.secret = Shelf.objects.create(name="Rahasia", owner=self.owner, is_private=True)
+
+    def test_list_has_up_to_three_images_and_filters_by_context(self):
+        r = self.client.get(reverse("shelves_api:list"), {"konteks": "alfamart"})
+        self.assertEqual([s["name"] for s in r.json()["results"]], ["Mie instan"])
+        self.assertEqual(r.json()["results"][0]["images"], ["https://img/a.jpg", "https://img/b.jpg", "https://img/c.jpg"])
+
+    def test_duplicate_copies_a_visible_shelf_as_private(self):
+        self.client.force_login(self.other)
+        r = self.client.post(reverse("shelves_api:duplicate", args=[self.shelf.pk]))
+        self.assertEqual(r.status_code, 201)
+        copy = Shelf.objects.get(pk=r.json()["id"])
+        self.assertEqual((copy.owner, copy.name, copy.is_private, copy.store_context),
+                         (self.other, "Mie instan (salinan)", True, "Alfamart dekat kos"))
+        self.assertEqual([i.product.product_name for i in copy.items.all()], ["P0", "P1", "P2", "P3", "P4"])
+        self.assertEqual(self.client.post(reverse("shelves_api:duplicate", args=[self.secret.pk])).status_code, 404)
+        self.client.logout()
+        self.assertEqual(self.client.post(reverse("shelves_api:duplicate", args=[self.shelf.pk])).status_code, 403)

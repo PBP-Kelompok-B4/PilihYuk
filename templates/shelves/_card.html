@@ -21,6 +21,16 @@
             {% firstof shelf.owner.first_name "Pengguna PilihYuk" as name %}
             <span class="flex h-6 w-6 items-center justify-center rounded-full bg-mint text-[11px] font-bold text-brand">{{ name|slice:":1"|upper }}</span>{{ name }}
         </span>
-        <a href="{% url 'shelves:detail' shelf.pk %}" class="rounded-[10px] bg-mint px-4 py-2 text-[13px] font-semibold text-brand hover:bg-faint">Bandingkan</a>
+        <span class="flex items-center gap-2">
+            {% if user.is_authenticated and shelf.owner_id != user.pk %}
+            <form method="post" action="{% url 'shelves:save' shelf.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                {% if shelf.pk in saved_ids %}<input type="hidden" name="saved" value="0"><button type="submit" class="rounded-[10px] px-3 py-2 text-[13px] font-semibold text-muted hover:text-[#b42318]">Hapus dari Shelf Saya</button>
+                {% else %}<input type="hidden" name="saved" value="1"><button type="submit" class="rounded-[10px] px-3 py-2 text-[13px] font-semibold text-brand hover:bg-faint">Simpan ke Shelf Saya</button>{% endif %}
+            </form>
+            {% endif %}
+            <a href="{% url 'shelves:detail' shelf.pk %}" class="rounded-[10px] bg-mint px-4 py-2 text-[13px] font-semibold text-brand hover:bg-faint">Bandingkan</a>
+        </span>
     </div>
 </article>
