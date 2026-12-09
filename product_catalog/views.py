@@ -190,7 +190,7 @@ def product_detail(request, pk):
         product = get_object_or_404(Product, pk=pk, is_active=True)
     if request.user.is_authenticated:
         ProductView.objects.create(user=request.user, product=product)
-    recommendations = product.outgoing_recommendations.annotate(
+    recommendations = product.outgoing_recommendations.filter(replacement_product__is_active=True).annotate(
         agree_count=Count("votes", filter=Q(votes__value=1)),
         disagree_count=Count("votes", filter=Q(votes__value=-1)),
     ).select_related("replacement_product").order_by("-agree_count", "disagree_count", "-created_at")
