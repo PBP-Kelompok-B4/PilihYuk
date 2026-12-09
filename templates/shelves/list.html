@@ -20,14 +20,12 @@
         <img src="{% static 'img/search.svg' %}" alt="">
         <label for="shelf-q" class="sr-only">Cari shelf</label>
         <input id="shelf-q" type="search" name="q" value="{{ query }}" placeholder="Cari shelf, konteks, atau nama pembuat…" class="w-full bg-transparent text-sm placeholder:text-muted focus:outline-none">
-        <input type="hidden" name="urutan" value="{{ sort }}">{% if context %}<input type="hidden" name="konteks" value="{{ context }}">{% endif %}
+        <input type="hidden" name="urutan" value="{{ sort }}">
     </form>
 
-    <nav aria-label="Urutan dan konteks" class="mt-4 flex flex-wrap items-center gap-2 text-sm">
+    <nav aria-label="Urutan" class="mt-4 flex flex-wrap items-center gap-2 text-sm">
         <span class="text-muted">Urutkan:</span>
-        {% for key, label in sorts %}<a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}{% if context %}konteks={{ context|urlencode }}&amp;{% endif %}urutan={{ key }}" class="nav-chip"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
-        <span class="ml-2 text-muted">Konteks:</span>
-        {% for name in contexts %}<a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}urutan={{ sort }}{% if context != name %}&amp;konteks={{ name|urlencode }}{% endif %}" class="nav-chip"{% if context == name %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}
+        {% for key, label in sorts %}<a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}urutan={{ key }}" class="nav-chip"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
     </nav>
 
     {% if top and page.number == 1 %}

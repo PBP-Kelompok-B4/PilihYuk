@@ -519,7 +519,7 @@ class ShelfFigmaActionsTests(TestCase):
         r = self.client.get(reverse("shelves:list"))
         self.assertEqual(r.context["top"], self.shelf)
         self.assertContains(r, "Hapus dari Shelf Saya")
-        r = self.client.get(reverse("shelves:list"), {"konteks": "Kantor"})
+        r = self.client.get(reverse("shelves:list"), {"q": "Kopi"})
         self.assertEqual([s.name for s in r.context["page"]], ["Kopi kantor"])
         self.assertIsNone(r.context["top"])
         self.assertContains(self.client.get(reverse("shelves:list"), {"q": "zzz"}), "Hapus pencarian")

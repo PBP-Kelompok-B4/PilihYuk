@@ -157,8 +157,8 @@ class ShelfImagesContextDuplicateApiTests(APITestCase):
                 product_name=f"P{i}", source="manual", image_url=image and f"https://img/{image}"))
         self.secret = Shelf.objects.create(name="Rahasia", owner=self.owner, is_private=True)
 
-    def test_list_has_up_to_three_images_and_filters_by_context(self):
-        r = self.client.get(reverse("shelves_api:list"), {"konteks": "alfamart"})
+    def test_list_has_up_to_three_images(self):
+        r = self.client.get(reverse("shelves_api:list"), {"q": "alfamart"})
         self.assertEqual([s["name"] for s in r.json()["results"]], ["Mie instan"])
         self.assertEqual(r.json()["results"][0]["images"], ["https://img/a.jpg", "https://img/b.jpg", "https://img/c.jpg"])
 
