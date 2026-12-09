@@ -170,6 +170,17 @@ Belum ada verifikasi email, pendaftaran belum dibatasi, dan `SECURE_SSL_REDIRECT
 
 ### Yasmin
 
+Untuk Modul 1 versi web (app `product_catalog`), saya memakai OpenAI Codex untuk membantu menulis dan mengubah kode, tes, dan dokumen. Cakupannya model Product dan ProductView beserta migrasi, klien dan mapping Open Food Facts, fixture dan seed 406 produk, lookup barcode dengan form GTIN dan pembatas kuota, pencarian dan filter AJAX, perbaikan tampilan mobile, serta panduan memahami kode untuk live coding. Setelah itu, untuk Modul 1 di aplikasi mobile, saya memakai Claude Code (model Claude Opus 5.5) dan Figma MCP. Rincian lengkapnya ada di [`.ai/product_catalog/AI_DISCLOSURE.md`](.ai/product_catalog/AI_DISCLOSURE.md) dan di README PilihYuk-Mobile.
+
+Sebelum AI menulis kode, saya memintanya membaca PRD, ERD, handoff, dan kode yang sudah ada, lalu melaporkan konflik sebelum mengubah apa pun. Alurnya saya tetapkan: audit, pahami, implementasi kecil, tes, tinjau diff, commit, lalu milestone berikutnya. Keputusan desain saya ambil sendiri, misalnya JSON kosong `[]` untuk field daftar, timestamp sinkronisasi awal `NULL`, dan aturan pembatas lookup (jendela 60 detik, tiga lookup, lookup lokal tidak dihitung, kuota dipesan secara atomik sebelum memanggil jaringan). Di mobile, pekerjaan saya bagi menjadi fase kecil dengan batasan tertulis: AI tidak boleh menjalankan Git, mengubah repositori web, atau menulis ke PWS, dan uji penulisan data hanya ke server lokal dengan database sementara. Semua commit dan push saya kerjakan sendiri.
+
+Beberapa hasil AI salah atau terlalu yakin, dan saya minta diperbaiki. Setelah MVP dilaporkan lulus tes, audit menemukan klien OFF masih mengira respons selalu berupa dictionary, sehingga payload berupa list atau `None` bisa lolos atau membuat galat. Saya memberi contoh kasusnya dan meminta hardening beserta tes regresi. Codex juga sempat menyatakan model siap di-commit, padahal `source` wajib, grade bawaan `unknown`, dan halal bawaan `False` adalah inferensi, bukan isi dokumen, dan sempat menyebut "bug wajib" yang ternyata tidak pernah ditemukan. Di mobile, Claude awalnya mengganti grade yang tidak dikenal menjadi `unknown` saat produk disunting, sehingga data bisa tertimpa diam-diam. Saya meminta nilai tersimpan dipertahankan dan dibuktikan dengan tes.
+
+Tampilan paling banyak butuh pemeriksaan manual. Form dan teks panjang sempat melebar di ponsel, dan saya meminta panduan untuk mengecek sendiri di localhost pada lebar 320, 360, dan 390 px sebelum menerimanya. Untuk Beranda mobile, ikon, font, dan tabel pembanding tidak persis sama dengan Figma, dan penyimpangan itu saya catat di `MODULE1.md`.
+
+Pemindahan kode seed dan tes Modul 1 ke `seed/` dan `test_suites/` dikerjakan Daffaa. Di mobile, atas permintaan PM, saya meminta AI mengubah halaman awal di `lib/main.dart` menjadi Beranda. File itu dipegang Daffaa, dan Beranda memakai komponen Modul 2 tanpa mengubahnya. Temuan riset OFF tim, seperti subdomain `id` dan nama field skor lingkungan, saya pakai sebagai konteks dan tidak saya klaim sebagai koreksi saya.
+
+Secara keseluruhan AI sangat membantu untuk backend, integrasi OFF, tes, dan dokumentasi. Klaim kesiapan dan hasil tes tetap saya periksa sendiri, karena tes bisa mengikuti asumsi yang sama kelirunya dengan kode. Kondisi database PWS, uji di ponsel sungguhan, dan kamera untuk scan barcode belum bisa dicek AI, dan saya catat sebagai butir terbuka.
 
 ### Ahmad Rizki Daffaa
 
