@@ -7,6 +7,7 @@ app_name = "preferences_api"
 urlpatterns = [
     path("", api_views.preference_list, name="preference-list"),
     path("<int:pk>/", api_views.preference_detail, name="preference-detail"),
+    path("draft/", api_views.preference_draft, name="preference-draft"),
     path("preview/", api_views.preference_preview, name="preference-preview"),
     path("preview/combined/", api_views.preference_combined_preview, name="preference-combined-preview"),
     path("decisions/", api_views.decision_list, name="decision-list"),

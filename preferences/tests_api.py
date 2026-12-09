@@ -128,3 +128,16 @@ class PreferencesAPITest(APITestCase):
         client.get(reverse("preferences:preference_list"))
         token = client.cookies["csrftoken"].value
         self.assertEqual(client.post(self.preferences, payload, format="json", HTTP_X_CSRFTOKEN=token).status_code, 201)
+
+    def test_draft_save_is_validated_and_scoped_to_current_user(self):
+        foreign = Preference.objects.create(user=self.other, nutrient="protein", direction="max")
+        rows = [{"nutrient": key, "active": key == "fiber", "direction": "min", "weight": 3}
+                for key in NUTRIENT_FIELDS]
+        url = reverse("preferences_api:preference-draft")
+        self.assertEqual(self.client.post(url, {"preferences": rows[:-1]}, format="json").status_code, 400)
+        self.assertTrue(Preference.objects.filter(pk=self.preference.pk).exists())
+        response = self.client.post(url, {"preferences": rows}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item["nutrient"] for item in response.json()], ["fiber"])
+        self.assertTrue(Preference.objects.filter(pk=foreign.pk).exists())
+        self.assertFalse(Preference.objects.filter(pk=self.preference.pk).exists())

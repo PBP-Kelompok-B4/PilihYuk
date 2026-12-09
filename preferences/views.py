@@ -50,16 +50,23 @@ def preference_save(request):
     form = draft_form(request)
     if not form.is_valid():
         return JsonResponse({"ok": False, "message": "Periksa kembali preferensi.", "errors": form.errors}, status=400)
-    with transaction.atomic():
-        get_user_model().objects.select_for_update().get(pk=request.user.pk)
-        for row in form.cleaned_data["preferences"]:
-            if row["active"]:
-                Preference.objects.update_or_create(user=request.user, nutrient=row["nutrient"],
-                    defaults={"direction": row["direction"], "weight": row["weight"]})
-            else:
-                Preference.objects.filter(user=request.user, nutrient=row["nutrient"]).delete()
+    items = save_preference_draft(request.user, form.cleaned_data["preferences"])
     return JsonResponse({"ok": True, "message": "Preferensi disimpan.",
-                         "items": [preference_item(item) for item in Preference.objects.filter(user=request.user)]})
+                         "items": [preference_item(item) for item in items]})
+
+
+@transaction.atomic
+def save_preference_draft(user, rows):
+    get_user_model().objects.select_for_update().get(pk=user.pk)
+    for row in rows:
+        if row["active"]:
+            Preference.objects.update_or_create(
+                user=user, nutrient=row["nutrient"],
+                defaults={"direction": row["direction"], "weight": row["weight"]},
+            )
+        else:
+            Preference.objects.filter(user=user, nutrient=row["nutrient"]).delete()
+    return list(Preference.objects.filter(user=user).order_by("pk"))
 
 
 @login_required

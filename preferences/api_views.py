@@ -15,7 +15,7 @@ from .decorators import write_limit_exceeded
 from .forms import PreferenceDraftForm
 from .models import Decision, Preference
 from .serializers import BulkDeleteSerializer, DecisionSerializer, PreferenceSerializer
-from .views import combined_preview_data, single_preview_data
+from .views import combined_preview_data, save_preference_draft, single_preview_data
 
 
 def owned_item(queryset, pk, user):
@@ -84,12 +84,25 @@ def preference_preview(request):
 @authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def preference_combined_preview(request):
-    if not isinstance(request.data, Mapping):
+    return Response(combined_preview_data(validated_draft(request.data)))
+
+
+def validated_draft(data):
+    if not isinstance(data, Mapping):
         raise ValidationError({"detail": "Kirim objek berisi daftar preferensi."})
-    form = PreferenceDraftForm(request.data)
+    form = PreferenceDraftForm(data)
     if not form.is_valid():
         raise ValidationError(form.errors)
-    return Response(combined_preview_data(form.cleaned_data["preferences"]))
+    return form.cleaned_data["preferences"]
+
+
+@api_view(["POST"])
+@authentication_classes([SessionAuthentication])
+@permission_classes([IsAuthenticated])
+def preference_draft(request):
+    check_write_limit(request.user)
+    items = save_preference_draft(request.user, validated_draft(request.data))
+    return Response(PreferenceSerializer(items, many=True, context={"request": request}).data)
 
 
 @api_view(["GET", "HEAD", "POST"])
