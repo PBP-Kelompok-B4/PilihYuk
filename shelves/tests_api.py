@@ -97,6 +97,11 @@ class ShelfWriteApiTests(APITestCase):
         self.assertEqual(self.client.put(url).json(), {"saved": True, "save_count": 1})
         mine = self.client.get(reverse("shelves_api:mine")).json()
         self.assertEqual((mine["own"]["count"], mine["saved"]["results"][0]["id"]), (0, self.shelf.pk))
+        self.assertEqual((mine["saved"]["results"][0]["saved"], mine["saved"]["results"][0]["own"]), (True, False))
+        self.client.force_login(self.owner)
+        own = self.client.get(reverse("shelves_api:mine")).json()["own"]["results"][0]
+        self.assertEqual((own["own"], own["saved"]), (True, False))
+        self.client.force_login(self.other)
         self.assertEqual(self.client.delete(url).json()["saved"], False)
         self.assertEqual(self.client.put(reverse("shelves_api:save", args=[self.secret.pk])).status_code, 404)
 

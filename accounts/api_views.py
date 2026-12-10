@@ -1,3 +1,6 @@
+import logging
+from smtplib import SMTPException
+
 from django.contrib.auth import login as auth_login, logout as auth_logout, update_session_auth_hash
 from django.core.cache import cache
 from django.db import IntegrityError
@@ -9,6 +12,8 @@ from rest_framework.response import Response
 
 from accounts.forms import LoginForm, ProfileForm, RegisterForm, StyledPasswordChangeForm, StyledPasswordResetForm
 from accounts.views import REMEMBER_SECONDS
+
+logger = logging.getLogger(__name__)
 
 RESET_LIMIT = 3  # reset mails per email address per minute
 REGISTER_LIMIT = 10  # sign-ups per client address per minute
@@ -79,9 +84,12 @@ def password_reset(request):
         return Response({"status": False, "errors": form.errors}, status=status.HTTP_400_BAD_REQUEST)
     if too_many(f"accounts:reset:{form.cleaned_data['email'].lower()}", RESET_LIMIT):
         return throttled()
-    form.save(request=request._request, use_https=request.is_secure(),
-              email_template_name="accounts/password_reset_email.txt",
-              subject_template_name="accounts/password_reset_subject.txt")
+    try:
+        form.save(request=request._request, use_https=request.is_secure(),
+                  email_template_name="accounts/password_reset_email.txt",
+                  subject_template_name="accounts/password_reset_subject.txt")
+    except (SMTPException, OSError):
+        logger.exception("Password reset mail failed")
     # Same answer whether or not the email has an account, like the web page.
     return Response({"status": True, "message": "Jika email terdaftar, tautan reset sudah dikirim."})
 
@@ -120,6 +128,9 @@ def logout(request):
 def profile(request):
     user = request.user
     if request.method == "PATCH":
+        if not isinstance(request.data, dict):
+            return Response({"status": False, "errors": {"__all__": ["Isi permintaan harus berupa objek JSON."]}},
+                            status=status.HTTP_400_BAD_REQUEST)
         data = {"display_name": user.first_name, "email": user.email, **request.data}
         form = ProfileForm(data, user=user)
         if not form.is_valid():

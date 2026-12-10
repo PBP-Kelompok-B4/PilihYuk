@@ -70,8 +70,8 @@ def shelf_list(request):
 @permission_classes([IsAuthenticated])
 def shelf_mine(request):
     _, own, saved = mine_shelves(request)
-    return Response({"own": page_data(paginate(request, own)),
-                     "saved": page_data(paginate(request, saved, "saved_page"))})
+    return Response({"own": page_data(paginate(request, own), request),
+                     "saved": page_data(paginate(request, saved, "saved_page"), request)})
 
 
 @api_view(["GET", "PUT", "DELETE"])

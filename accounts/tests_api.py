@@ -85,6 +85,17 @@ class AuthApiRememberAndResetTests(APITestCase):
         self.assertIn("rani@email.com", mail.outbox[0].to)
         self.assertEqual(self.client.post(url, {"email": "bukan-email"}).status_code, 400)
 
+    def test_password_reset_mail_failure_gives_the_same_answer(self):
+        from smtplib import SMTPException
+        from unittest import mock
+        make_user()
+        url = reverse("accounts_api:password_reset")
+        with mock.patch("django.contrib.auth.forms.PasswordResetForm.send_mail", side_effect=SMTPException("down")):
+            with self.assertLogs("accounts.api_views", level="ERROR"):
+                known = self.client.post(url, {"email": "rani@email.com"})
+        unknown = self.client.post(url, {"email": "siapa@email.com"})
+        self.assertEqual((known.status_code, known.json()), (unknown.status_code, unknown.json()))
+
     def test_password_reset_is_limited_per_email(self):
         from django.core import mail
         make_user()
@@ -115,6 +126,11 @@ class ProfileApiTests(APITestCase):
     def test_get_returns_own_data(self):
         data = self.client.get("/api/v1/auth/profile/").json()
         self.assertEqual((data["display_name"], data["email"], data["username"]), ("Ani", "a@example.com", "a@example.com"))
+
+    def test_patch_with_a_non_object_body_is_a_400(self):
+        for body in ([], [1]):
+            r = self.client.patch("/api/v1/auth/profile/", body, format="json")
+            self.assertEqual(r.status_code, 400)
 
     def test_patch_name_keeps_email_and_changing_email_needs_password(self):
         r = self.client.patch("/api/v1/auth/profile/", {"display_name": "Ani B"}, format="json")
