@@ -1,5 +1,4 @@
 import logging
-from smtplib import SMTPException
 
 from django.contrib.auth import login as auth_login, logout as auth_logout, update_session_auth_hash
 from django.core.cache import cache
@@ -17,6 +16,7 @@ logger = logging.getLogger(__name__)
 
 RESET_LIMIT = 3  # reset mails per email address per minute
 REGISTER_LIMIT = 10  # sign-ups per client address per minute
+PASSWORD_LIMIT = 5  # current-password checks per user per minute
 WINDOW_SECONDS = 60
 
 
@@ -32,6 +32,10 @@ def too_many(key, limit):
 def client_address(request):
     forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[0].strip()
     return forwarded or request.META.get("REMOTE_ADDR", "")
+
+
+def not_text(data, keys):
+    return {key: ["Harus berupa teks."] for key in keys if key in data and not isinstance(data[key], str)}
 
 
 def throttled():
@@ -88,7 +92,7 @@ def password_reset(request):
         form.save(request=request._request, use_https=request.is_secure(),
                   email_template_name="accounts/password_reset_email.txt",
                   subject_template_name="accounts/password_reset_subject.txt")
-    except (SMTPException, OSError):
+    except Exception:  # any failure must keep the same answer for known and unknown emails
         logger.exception("Password reset mail failed")
     # Same answer whether or not the email has an account, like the web page.
     return Response({"status": True, "message": "Jika email terdaftar, tautan reset sudah dikirim."})
@@ -131,6 +135,11 @@ def profile(request):
         if not isinstance(request.data, dict):
             return Response({"status": False, "errors": {"__all__": ["Isi permintaan harus berupa objek JSON."]}},
                             status=status.HTTP_400_BAD_REQUEST)
+        bad = not_text(request.data, ("display_name", "email", "current_password"))
+        if bad:
+            return Response({"status": False, "errors": bad}, status=status.HTTP_400_BAD_REQUEST)
+        if request.data.get("current_password") and too_many(f"accounts:password:{user.pk}", PASSWORD_LIMIT):
+            return throttled()
         data = {"display_name": user.first_name, "email": user.email, **request.data}
         form = ProfileForm(data, user=user)
         if not form.is_valid():
@@ -151,6 +160,14 @@ def profile(request):
 @authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def password_change(request):
+    if not isinstance(request.data, dict):
+        return Response({"status": False, "errors": {"__all__": ["Isi permintaan harus berupa objek JSON."]}},
+                        status=status.HTTP_400_BAD_REQUEST)
+    bad = not_text(request.data, ("old_password", "new_password1", "new_password2"))
+    if bad:
+        return Response({"status": False, "errors": bad}, status=status.HTTP_400_BAD_REQUEST)
+    if too_many(f"accounts:password:{request.user.pk}", PASSWORD_LIMIT):
+        return throttled()
     form = StyledPasswordChangeForm(request.user, request.data)
     if not form.is_valid():
         return Response({"status": False, "errors": form.errors}, status=status.HTTP_400_BAD_REQUEST)

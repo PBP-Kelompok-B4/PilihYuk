@@ -90,9 +90,11 @@ class AuthApiRememberAndResetTests(APITestCase):
         from unittest import mock
         make_user()
         url = reverse("accounts_api:password_reset")
-        with mock.patch("django.contrib.auth.forms.PasswordResetForm.send_mail", side_effect=SMTPException("down")):
-            with self.assertLogs("accounts.api_views", level="ERROR"):
-                known = self.client.post(url, {"email": "rani@email.com"})
+        for error in (SMTPException("down"), ValueError("bad header")):
+            with mock.patch("django.contrib.auth.forms.PasswordResetForm.send_mail", side_effect=error):
+                with self.assertLogs("accounts.api_views", level="ERROR"):
+                    known = self.client.post(url, {"email": "rani@email.com"})
+            cache.clear()
         unknown = self.client.post(url, {"email": "siapa@email.com"})
         self.assertEqual((known.status_code, known.json()), (unknown.status_code, unknown.json()))
 
@@ -116,6 +118,7 @@ class AuthApiRememberAndResetTests(APITestCase):
 
 class ProfileApiTests(APITestCase):
     def setUp(self):
+        cache.clear()
         self.user = get_user_model().objects.create_user("a@example.com", "a@example.com", "Rahasia123", first_name="Ani")
         self.client.force_login(self.user)
 
@@ -131,6 +134,43 @@ class ProfileApiTests(APITestCase):
         for body in ([], [1]):
             r = self.client.patch("/api/v1/auth/profile/", body, format="json")
             self.assertEqual(r.status_code, 400)
+
+    def test_patch_rejects_values_that_are_not_text(self):
+        for field in ("display_name", "email", "current_password"):
+            r = self.client.patch("/api/v1/auth/profile/", {field: ["x"]}, format="json")
+            self.assertEqual((r.status_code, list(r.json()["errors"])), (400, [field]))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, "Ani")
+
+    def test_password_checks_are_limited_per_user(self):
+        cache.clear()
+        for _ in range(5):
+            r = self.client.patch("/api/v1/auth/profile/", {"email": "b@example.com", "current_password": "salah"}, format="json")
+            self.assertEqual(r.status_code, 400)
+        r = self.client.patch("/api/v1/auth/profile/", {"email": "b@example.com", "current_password": "Rahasia123"}, format="json")
+        self.assertEqual((r.status_code, r["Retry-After"]), (429, "60"))
+        self.assertEqual(self.client.patch("/api/v1/auth/profile/", {"display_name": "Ani C"}, format="json").status_code, 200)
+        for _ in range(5):
+            self.client.post("/api/v1/auth/password/", {"old_password": "salah"}, format="json")
+        self.assertEqual(self.client.post("/api/v1/auth/password/", {"old_password": "salah"}, format="json").status_code, 429)
+
+    def test_password_change_rejects_bad_bodies(self):
+        cache.clear()
+        self.assertEqual(self.client.post("/api/v1/auth/password/", [1], format="json").status_code, 400)
+        r = self.client.post("/api/v1/auth/password/", {"old_password": ["x"]}, format="json")
+        self.assertEqual((r.status_code, list(r.json()["errors"])), (400, ["old_password"]))
+
+    def test_writes_need_a_csrf_token(self):
+        from rest_framework.test import APIClient
+        strict = APIClient(enforce_csrf_checks=True)
+        strict.force_login(self.user)
+        self.assertEqual(strict.patch("/api/v1/auth/profile/", {"display_name": "X"}, format="json").status_code, 403)
+        self.assertEqual(strict.post("/api/v1/auth/password/", {"old_password": "x"}, format="json").status_code, 403)
+
+    def test_taken_email_is_a_400(self):
+        get_user_model().objects.create_user("c@example.com", "c@example.com", "Rahasia123")
+        r = self.client.patch("/api/v1/auth/profile/", {"email": "c@example.com", "current_password": "Rahasia123"}, format="json")
+        self.assertEqual((r.status_code, "email" in r.json()["errors"]), (400, True))
 
     def test_patch_name_keeps_email_and_changing_email_needs_password(self):
         r = self.client.patch("/api/v1/auth/profile/", {"display_name": "Ani B"}, format="json")
